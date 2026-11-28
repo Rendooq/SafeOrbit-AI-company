@@ -25,6 +25,9 @@
 .resource-notes ol { margin: 0; padding-inline-start: 1.4em; }
 .resource-notes li + li { margin-top: 8px; }
 .resource-notes .text-action { margin-top: 10px; }
+.resource-example { margin-block-start: 15px; }
+.resource-example summary { cursor: pointer; font-weight: 700; }
+.resource-example p { margin-block-start: 8px; }
 @media (max-width: 780px) {
   .resource-layout, .resource-notes { grid-template-columns: 1fr; }
   .resource-head .theme-toggle span { display: none; }

@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Журнал запису клієнтів салону — шаблон Excel і друк | SafeOrbit</title>
-  <meta name="description" content="Безкоштовний шаблон журналу запису клієнтів салону краси. Завантажте Excel із перевіркою перетину візитів або роздрукуйте бланк на день.">
+  <title>Журнал запису клієнтів салону — безкоштовний шаблон Excel | SafeOrbit</title>
+  <meta name="description" content="Безкоштовна таблиця Excel для запису клієнтів салону краси. Вміщує 120 записів, підсвічує перетини в графіку майстра. Є бланк на день для друку.">
   <link rel="canonical" href="{{ canonical }}">
   <meta property="og:type" content="website">
   <meta property="og:url" content="{{ canonical }}">
@@ -15,9 +15,10 @@
   <link rel="icon" href="/static/v2/brand.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/v2/core.css?v=radical-final">
   <link rel="stylesheet" href="/static/v2/studio-home.css?v=product-guide2">
-  <link rel="stylesheet" href="/static/v2/booking-template.css?v=1">
+  <link rel="stylesheet" href="/static/v2/booking-template.css?v=2">
   <script src="/static/v2/booking-template.js?v=1" defer></script>
   <script defer src="/static/locales/catalog.js?v=complete-locales1"></script>
+  <script defer src="/static/locales/booking-template.js?v=1"></script>
   <script defer src="/static/i18n.js?v=complete-locales1"></script>
 </head>
 <body class="studio-home booking-resource">
@@ -31,9 +32,9 @@
     <div class="resource-layout">
       <section class="resource-intro" aria-labelledby="resource-title">
         <h1 id="resource-title">Журнал запису клієнтів для салону</h1>
-        <p>Запишіть, хто прийде, до якого майстра та на котру годину. Завантажте таблицю Excel з перевіркою перетинів або роздрукуйте бланк на день.</p>
+        <p>Ведіть до 120 записів у таблиці Excel і одразу бачте накладки в розкладі. Для паперового журналу роздрукуйте бланк на день.</p>
         <div class="resource-actions">
-          <a class="action action-violet" href="/static/templates/zhurnal-zapysu-salonu.xlsx" download>Завантажити Excel <span aria-hidden="true">↓</span></a>
+          <a class="action action-violet" href="/static/templates/zhurnal-zapysu-salonu.xlsx" download>Завантажити шаблон Excel <span aria-hidden="true">↓</span></a>
           <button id="print-journal" class="action action-ink" type="button" hidden>Роздрукувати бланк</button>
         </div>
         <noscript><p>Для друку відкрийте меню браузера та оберіть «Друк».</p></noscript>
@@ -58,6 +59,11 @@
           <li>Пишіть ім’я майстра однаково в усіх рядках. Якщо два записи одного майстра перетинаються, Excel підсвітить поле перевірки.</li>
           <li>Позначайте скасовані візити у колонці «Статус». Вони звільнять час у перевірці перетинів.</li>
         </ol>
+        <details class="resource-example">
+          <summary>Приклад перевірки накладок</summary>
+          <p>Якщо Олена має запис з 10:00 до 11:00, новий запис до неї на 10:45 підсвітиться як перетин. Запис на цей час до іншого майстра не дасть попередження, якщо в його графіку немає накладки.</p>
+          <a href="/rozbir-rozkladu" class="text-action">Знайти вільні вікна у розкладі <span aria-hidden="true">→</span></a>
+        </details>
       </section>
       <section aria-labelledby="try-crm">
         <h2 id="try-crm">Коли команді потрібен спільний календар</h2>

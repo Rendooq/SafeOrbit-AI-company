@@ -1,4 +1,5 @@
 Object.assign(window.SafeOrbitLocaleCatalog ||= {}, {
+  "Приклад звірки післяплати": {en: "Cash-on-delivery reconciliation example", ru: "Пример сверки наложенного платежа", pl: "Przykład uzgodnienia pobrań", zh: "货到付款对账示例"},
   "Тарифи SafeOrbit": {
     en: "SafeOrbit plans", ru: "Тарифы SafeOrbit", pl: "Cennik SafeOrbit", zh: "SafeOrbit 套餐",
   },

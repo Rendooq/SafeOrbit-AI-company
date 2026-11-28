@@ -1,0 +1,48 @@
+{% extends "platform/base.html" %}
+{% block title %}Як звірити післяплату за ТТН | SafeOrbit{% endblock %}
+{% block meta %}
+  <meta name="description" content="Зіставте реєстр відправлень із виплатами за ТТН і знайдіть різні суми, відсутні виплати та повтори. Приклад для інтернет-магазину.">
+  <link rel="canonical" href="{{ canonical }}">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="{{ canonical }}">
+  <meta property="og:title" content="Як звірити післяплату за ТТН">
+  <meta property="og:description" content="Приклад із трьома відправленнями та двома розбіжностями у виплатах.">
+{% endblock %}
+{% block locale_assets %}<script defer src="/static/locales/cod-guide.js?v=1"></script>{% endblock %}
+{% block layout %}narrow-frame{% endblock %}
+{% block links %}<a href="/taryfy#plan-commerce">Тариф Commerce</a>{% endblock %}
+{% block content %}
+<article>
+  <header class="page-intro">
+    <h1>Як звірити післяплату за ТТН</h1>
+    <p>Зіставте реєстр відправлень із реєстром фактичних виплат. Звірка за номером ТТН покаже, з яких операцій складається різниця.</p>
+  </header>
+  <div class="records">
+    <section class="platform-panel" aria-labelledby="cod-example">
+      <h2 id="cod-example">Приклад з трьома відправленнями</h2>
+      <p>Очікували 2 250 грн і отримали 1 950 грн. У другому рядку розбіжність 50 грн, а для третього відправлення ще немає виплати 250 грн.</p>
+      <div class="table-scroll">
+        <table>
+          <caption>Умовні номери ТТН. Суми в гривнях.</caption>
+          <thead><tr><th scope="col">ТТН</th><th scope="col">Очікувалось</th><th scope="col">Перераховано</th><th scope="col">Різниця</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">10001</th><td>1 200</td><td>1 200</td><td>0</td></tr>
+            <tr><th scope="row">10002</th><td>800</td><td>750</td><td>50</td></tr>
+            <tr><th scope="row">10003</th><td>250</td><td>0</td><td>250</td></tr>
+          </tbody>
+          <tfoot><tr><th scope="row">Разом</th><td>2 250</td><td>1 950</td><td>300</td></tr></tfoot>
+        </table>
+      </div>
+    </section>
+    <section class="platform-panel">
+      <h2>Підготуйте два реєстри</h2>
+      <p>Вивантажте відправлення та виплати. Для звірки достатньо стовпців «ТТН» і «Сума» в кожному CSV. Спершу перевірте дати переказів, комісії та повернені відправлення.</p>
+    </section>
+    <section class="platform-panel">
+      <h2>Знайдіть суми, які потребують перевірки</h2>
+      <p>Модуль звірки в SafeOrbit Commerce зіставляє ТТН у двох таблицях. Звіт окремо виділяє розбіжності, відсутні виплати та повторювані номери.</p>
+      <a class="platform-button" href="/taryfy#plan-commerce">Переглянути тариф Commerce</a>
+    </section>
+  </div>
+</article>
+{% endblock %}

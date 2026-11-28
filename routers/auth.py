@@ -36,6 +36,7 @@ PRICING_PAGE = "/taryfy"
 BOOKING_TEMPLATE_PAGE = "/shablon-zhurnalu-zapysiv"
 SCHEDULE_AUDIT_PAGE = "/rozbir-rozkladu"
 SLOT_RECOVERY_PAGE = "/yak-zapovnyty-vilni-vikna-u-saloni"
+COD_GUIDE_PAGE = "/zvirka-pisliaplaty"
 CAMPAIGN_KEYS = ("utm_source", "utm_medium", "utm_campaign")
 CAMPAIGN_SESSION_KEY = "marketing_campaign"
 
@@ -497,6 +498,13 @@ async def public_slot_recovery(request: Request, db: AsyncSession = Depends(get_
     ))
 
 
+@router.get(COD_GUIDE_PAGE, response_class=HTMLResponse)
+async def public_cod_guide(request: Request, db: AsyncSession = Depends(get_db)):
+    await marketing_funnel.capture_visit(request, db)
+    campaign_attribution(request)
+    return HTMLResponse(render_template("platform/cod-guide.html", canonical=PUBLIC_SITE + COD_GUIDE_PAGE))
+
+
 @router.get("/sitemap.xml")
 async def sitemap_xml():
     return Response(
@@ -508,7 +516,8 @@ async def sitemap_xml():
         f'<url><loc>{PUBLIC_SITE}/maistry</loc></url>'
         f'<url><loc>{PUBLIC_SITE}{BOOKING_TEMPLATE_PAGE}</loc></url>'
         f'<url><loc>{PUBLIC_SITE}{SCHEDULE_AUDIT_PAGE}</loc></url>'
-        f'<url><loc>{PUBLIC_SITE}{SLOT_RECOVERY_PAGE}</loc></url></urlset>',
+        f'<url><loc>{PUBLIC_SITE}{SLOT_RECOVERY_PAGE}</loc></url>'
+        f'<url><loc>{PUBLIC_SITE}{COD_GUIDE_PAGE}</loc></url></urlset>',
         media_type="application/xml",
     )
 

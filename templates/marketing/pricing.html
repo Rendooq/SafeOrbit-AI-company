@@ -33,6 +33,7 @@
         <p class="plan-activation">Підключення тимчасово призупинено.</p>
       {% endif %}
       {% if agreements[plan] %}<a class="plan-terms" href="{{ agreements[plan] }}">Умови тарифу</a>{% endif %}
+      {% if plan == 'commerce' %}<a class="plan-terms" href="/zvirka-pisliaplaty">Приклад звірки післяплати</a>{% endif %}
     </div>
   </article>
 {% endmacro %}
@@ -48,7 +49,7 @@
   <link rel="stylesheet" href="/static/v2/home.css?v=conversion2">
   <link rel="stylesheet" href="/static/v2/pricing.css?v=all-plans">
   <script src="/static/locales/catalog.js?v=complete-locales1" defer></script>
-  <script src="/static/locales/pricing.js?v=1" defer></script>
+  <script src="/static/locales/pricing.js?v=2" defer></script>
   <script src="/static/i18n.js?v=complete-locales1" defer></script>
   <link rel="stylesheet" href="/static/v2/product.css?v=1">
 </head>

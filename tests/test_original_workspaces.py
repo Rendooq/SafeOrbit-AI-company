@@ -3,6 +3,7 @@ import io
 import re
 import wave
 from datetime import timedelta
+from pathlib import Path
 from unittest.mock import AsyncMock, patch
 from xml.etree import ElementTree
 
@@ -41,6 +42,23 @@ def test_operational_tools_normalize_and_report_real_data():
                                  "width;height;qty\n45;55;1")
     assert cut["boards"] == {"1": {"width": 45.0, "height": 55.0, "offcut": True},
                              "2": {"width": 100.0, "height": 120.0, "offcut": False}}
+
+
+def test_public_cod_sample_registers_match_published_totals():
+    templates = Path(__file__).resolve().parents[1] / "static" / "templates"
+    expected = (templates / "pisliaplata-vidpravlennia.csv").read_text(encoding="utf-8")
+    paid = (templates / "pisliaplata-vyplaty.csv").read_text(encoding="utf-8")
+    result = workspace_tools.reconcile(expected, paid)
+    assert result["rows"] == [
+        ["10002", "800.00", "750.00", "50.00", "Суми різняться"],
+        ["10003", "250.00", "0.00", "250.00", "Немає виплати"],
+    ]
+    assert dict(result["metrics"]) == {
+        "Очікувані виплати": "2250.00 грн",
+        "Фактично отримано": "1950.00 грн",
+        "Відправлення без виплат": "1",
+        "Виплати без відправлень": "0",
+    }
 
 
 def test_saved_feed_copy_and_public_print_profile():

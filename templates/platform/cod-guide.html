@@ -13,7 +13,7 @@
   <meta property="og:image:alt" content="Приклад звірки післяплати. Очікували 2 250 грн, отримали 1 950 грн, різниця 300 грн.">
   <meta name="twitter:card" content="summary_large_image">
 {% endblock %}
-{% block locale_assets %}<script defer src="/static/locales/cod-guide.js?v=1"></script>{% endblock %}
+{% block locale_assets %}<script defer src="/static/locales/cod-guide.js?v=csv-examples"></script>{% endblock %}
 {% block layout %}narrow-frame{% endblock %}
 {% block links %}<a href="/taryfy#plan-commerce">Тариф Commerce</a>{% endblock %}
 {% block content %}
@@ -42,6 +42,11 @@
     <section class="platform-panel">
       <h2>Підготуйте два реєстри</h2>
       <p>Вивантажте відправлення та виплати. Для звірки достатньо стовпців «ТТН» і «Сума» в кожному CSV. Спершу перевірте дати переказів, комісії та повернені відправлення.</p>
+      <p>Завантажте приклади нижче. Їх можна відкрити в таблиці або додати до модуля звірки в Commerce.</p>
+      <div class="record-actions">
+        <a class="platform-button secondary" href="/static/templates/pisliaplata-vidpravlennia.csv" download>Реєстр відправлень (CSV)</a>
+        <a class="platform-button secondary" href="/static/templates/pisliaplata-vyplaty.csv" download>Реєстр виплат (CSV)</a>
+      </div>
     </section>
     <section class="platform-panel">
       <h2>Знайдіть суми, які потребують перевірки</h2>

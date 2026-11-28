@@ -46,4 +46,22 @@ Object.assign(window.SafeOrbitLocaleCatalog ||= {}, {
     zh: "SafeOrbit Commerce 对账模块匹配两份表格中的运单号。报告分别标出金额差异、缺失打款和重复运单号。",
   },
   "Переглянути тариф Commerce": {en: "See the Commerce plan", ru: "Посмотреть тариф Commerce", pl: "Zobacz plan Commerce", zh: "查看 Commerce 套餐"},
+  "Завантажте приклади нижче. Їх можна відкрити в таблиці або додати до модуля звірки в Commerce.": {
+    "en": "Download the examples below. Open them in a spreadsheet or load them into the Commerce reconciliation module.",
+    "ru": "Скачайте примеры ниже. Их можно открыть в таблице или загрузить в модуль сверки Commerce.",
+    "pl": "Pobierz poniższe przykłady. Otwórz je w arkuszu lub wczytaj do modułu uzgadniania Commerce.",
+    "zh": "下载下方示例。可用电子表格打开，或导入 Commerce 对账模块。"
+  },
+  "Реєстр відправлень (CSV)": {
+    "en": "Shipment register (CSV)",
+    "ru": "Реестр отправлений (CSV)",
+    "pl": "Rejestr wysyłek (CSV)",
+    "zh": "发货清单（CSV）"
+  },
+  "Реєстр виплат (CSV)": {
+    "en": "Payout register (CSV)",
+    "ru": "Реестр выплат (CSV)",
+    "pl": "Rejestr wypłat (CSV)",
+    "zh": "打款清单（CSV）"
+  },
 });

@@ -22,10 +22,10 @@
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"SafeOrbit","url":{{ (public_site ~ '/') | tojson }}}</script>
   <link rel="icon" href="/static/v2/brand.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/v2/core.css?v=radical-final">
-  <link rel="stylesheet" href="/static/v2/studio-home.css?v=directory-launch">
+  <link rel="stylesheet" href="/static/v2/studio-home.css?v=commerce-home">
   <script src="/static/locales/catalog.js?v=complete-locales1" defer></script>
   <script src="/static/locales/platform.js?v=complete-locales1" defer></script>
-  <script src="/static/locales/studio.js?v=business-monthly" defer></script>
+  <script src="/static/locales/studio.js?v=commerce-home" defer></script>
   <script src="/static/i18n.js?v=complete-locales1" defer></script>
   <script src="/static/v2/studio-home.js?v=1" defer></script>
 </head>
@@ -113,7 +113,11 @@
       </ol>
     </section>
     <section class="industry-guide frame" id="solutions" aria-labelledby="solutions-title">
-      <div class="industry-guide-head"><h2 id="solutions-title">Інструменти для вашої роботи.</h2><p>Обирайте сферу під час реєстрації. SafeOrbit підготує робочий простір з потрібними модулями.</p></div>
+      <div class="industry-guide-head">
+        <h2 id="solutions-title">Інструменти для вашої роботи.</h2>
+        <p>Обирайте сферу під час реєстрації. SafeOrbit підготує робочий простір з потрібними модулями.</p>
+        <a class="text-action" href="/zvirka-pisliaplaty">Приклад звірки післяплати для інтернет-магазинів {{ icon('up') }}</a>
+      </div>
       <div class="industry-guide-grid">
         {% for key, industry, items in industries %}
         <a class="industry-guide-item" href="/register?industry={{ key }}">
@@ -155,8 +159,8 @@
       <h2 id="access-title">Коли відкриється доступ?</h2>
       <ol>
         <li><h3>Зареєструйтеся без оплати</h3><p>Ви одразу побачите сторінку підключення зі статусами платежів і документів. Перевірити CRM на прикладі можна в безкоштовному демо.</p></li>
-        <li><h3>Оформіть підписку в Creem</h3><p>Для Business достатньо щомісячної підписки. Для Business Pro спочатку сплатіть разове підключення.</p></li>
-        <li><h3>Передайте документи на перевірку</h3><p>Завантажте підписані угоду про конфіденційність (NDA) і договір. Після підтвердження оплати та перевірки документів адміністратор відкриє робочий кабінет.</p></li>
+        <li><h3>Прийміть умови тарифу</h3><p>Якщо для вашого тарифу доступна онлайн-оферта, прийміть її перед оплатою. Для тарифів із ручною перевіркою завантажте підписані NDA та договір.</p></li>
+        <li><h3>Оформіть підписку в Creem</h3><p>За онлайн-офертою кабінет відкриється після підтвердження оплати. Якщо тариф передбачає перевірку документів, доступ відкриє адміністратор.</p></li>
       </ol>
     </section>
     <section class="product-faq frame" id="faq" aria-labelledby="faq-title">

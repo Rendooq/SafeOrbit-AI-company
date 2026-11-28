@@ -61,6 +61,8 @@ def test_root_is_new_marketing_page_not_cached_login():
         assert "https://safeorbit.com.pl/sitemap.xml" in await auth.robots_txt()
         assert b"<loc>https://safeorbit.com.pl/</loc>" in (await auth.sitemap_xml()).body
         assert 'class="hero-v2"' in page
+        assert 'href="/zvirka-pisliaplaty"' in page
+        assert "Якщо для вашого тарифу доступна онлайн-оферта" in page
         assert 'id="login-form"' not in page
         assert 'href="/login"' in page and 'href="/register"' in page
     asyncio.run(scenario())

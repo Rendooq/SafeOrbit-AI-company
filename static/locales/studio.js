@@ -384,5 +384,29 @@ Object.assign(window.SafeOrbitLocaleCatalog ||= {}, {
     "ru": "Как открыть свой кабинет",
     "pl": "Jak aktywować własny panel",
     "zh": "如何激活工作区"
+  },
+  "Приклад звірки післяплати для інтернет-магазинів": {
+    "en": "Cash-on-delivery reconciliation example for online stores",
+    "ru": "Пример сверки наложенных платежей для интернет-магазинов",
+    "pl": "Przykład uzgadniania pobrań dla sklepów internetowych",
+    "zh": "网店货到付款对账示例"
+  },
+  "Прийміть умови тарифу": {
+    "en": "Accept your plan’s terms",
+    "ru": "Примите условия тарифа",
+    "pl": "Zaakceptuj warunki planu",
+    "zh": "接受套餐条款"
+  },
+  "Якщо для вашого тарифу доступна онлайн-оферта, прийміть її перед оплатою. Для тарифів із ручною перевіркою завантажте підписані NDA та договір.": {
+    "en": "For online plans, accept the offer before paying. If your plan requires a review, upload the signed NDA and agreement.",
+    "ru": "Если для тарифа доступна онлайн-оферта, примите её перед оплатой. Для тарифов с ручной проверкой загрузите подписанные NDA и договор.",
+    "pl": "Jeśli plan zawiera ofertę online, zaakceptuj ją przed płatnością. W przypadku planów z ręczną weryfikacją prześlij podpisane NDA i umowę.",
+    "zh": "如果套餐支持在线条款，请在付款前接受。需要人工审核的套餐须上传已签署的保密协议和合同。"
+  },
+  "За онлайн-офертою кабінет відкриється після підтвердження оплати. Якщо тариф передбачає перевірку документів, доступ відкриє адміністратор.": {
+    "en": "With the online offer, your workspace opens after payment is confirmed. If your plan requires a document review, an administrator grants access.",
+    "ru": "При онлайн-оферте рабочее пространство откроется после подтверждения оплаты. Если тариф требует проверки документов, доступ откроет администратор.",
+    "pl": "Przy ofercie online panel otworzy się po potwierdzeniu płatności. Jeśli plan wymaga weryfikacji dokumentów, dostęp nada administrator.",
+    "zh": "接受在线条款后，付款确认即会开通工作区。如果套餐需要审核文件，则由管理员开通。"
   }
 });

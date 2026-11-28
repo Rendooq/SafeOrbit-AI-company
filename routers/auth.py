@@ -516,7 +516,9 @@ async def public_slot_recovery(request: Request, db: AsyncSession = Depends(get_
 async def public_cod_guide(request: Request, db: AsyncSession = Depends(get_db)):
     await marketing_funnel.capture_visit(request, db)
     campaign_attribution(request)
-    return HTMLResponse(render_template("platform/cod-guide.html", canonical=PUBLIC_SITE + COD_GUIDE_PAGE))
+    return HTMLResponse(render_template(
+        "platform/cod-guide.html", canonical=PUBLIC_SITE + COD_GUIDE_PAGE, public_site=PUBLIC_SITE,
+    ))
 
 
 @router.get("/sitemap.xml")

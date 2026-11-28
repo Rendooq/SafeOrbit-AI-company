@@ -66,6 +66,24 @@ def test_root_is_new_marketing_page_not_cached_login():
     asyncio.run(scenario())
 
 
+def test_legacy_home_redirects_instagram_bio_and_preserves_query_parameters():
+    from urllib.parse import parse_qs, urlsplit
+
+    request = Request({
+        "type": "http", "method": "GET", "scheme": "https", "headers": [],
+        "server": ("safeorbit-crm.onrender.com", 443), "path": "/",
+        "query_string": b"utm_source=ig&utm_medium=social&utm_content=link_in_bio&note=a%26b&note=c",
+    })
+    response = asyncio.run(auth.public_home(request))
+    assert response.status_code == 302
+    destination = urlsplit(response.headers["location"])
+    assert (destination.scheme, destination.netloc, destination.path) == ("https", "safeorbit.com.pl", "/")
+    assert parse_qs(destination.query) == {
+        "utm_source": ["instagram"], "utm_medium": ["social"],
+        "utm_content": ["link_in_bio"], "utm_campaign": ["instagram_bio"], "note": ["a&b", "c"],
+    }
+
+
 def test_radical_assets_and_font_license_are_local():
     for file in ("brand.svg","core.css","home.css","auth.css","workspace.css","overview.css",
                  "manrope-latin.woff2","manrope-cyrillic.woff2","FONT-LICENSE"):

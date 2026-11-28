@@ -2,6 +2,7 @@ import os
 import json
 import shutil
 from uuid import uuid4
+from urllib.parse import urlencode
 from datetime import datetime, timedelta
 from typing import Annotated, Optional
 import logging
@@ -31,6 +32,7 @@ from utils.auth import AttemptLimiter, normalize_username, login_limiter, regist
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Authentication"])
 PUBLIC_SITE = "https://safeorbit.com.pl"
+LEGACY_PUBLIC_HOST = "safeorbit-crm.onrender.com"
 SALON_PAGE = "/crm-dlia-saloniv"
 PRICING_PAGE = "/taryfy"
 BOOKING_TEMPLATE_PAGE = "/shablon-zhurnalu-zapysiv"
@@ -417,6 +419,18 @@ async def creem_pay(id: int, request: Request, db: AsyncSession = Depends(get_db
 
 @router.get("/", response_class=HTMLResponse)
 async def public_home(request: Request = None, db: AsyncSession = Depends(get_db)):
+    if request is not None and request.url.hostname == LEGACY_PUBLIC_HOST:
+        query = request.url.query
+        params = request.query_params
+        if params.get("utm_source") == "ig" and params.get("utm_content") == "link_in_bio":
+            items = [(key, "instagram" if key == "utm_source" else value)
+                     for key, value in params.multi_items()]
+            if not params.get("utm_campaign"):
+                items.append(("utm_campaign", "instagram_bio"))
+            query = urlencode(items)
+        destination = f"{PUBLIC_SITE}/"
+        return RedirectResponse(f"{destination}?{query}" if query else destination, status_code=302)
+
     await marketing_funnel.capture_visit(request, db)
     campaign_attribution(request)
     return HTMLResponse(render_template(

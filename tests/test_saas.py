@@ -86,6 +86,27 @@ def test_legacy_home_redirects_instagram_bio_and_preserves_query_parameters():
     }
 
 
+def test_indexnow_ownership_route_serves_only_the_configured_key(monkeypatch):
+    from fastapi import FastAPI
+    from httpx import ASGITransport, AsyncClient
+
+    async def scenario():
+        key = "a1" * 16
+        app = FastAPI()
+        app.include_router(auth.router)
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            monkeypatch.delenv("INDEXNOW_KEY", raising=False)
+            assert (await client.get(f"/indexnow-{key}.txt")).status_code == 404
+            monkeypatch.setenv("INDEXNOW_KEY", key)
+            assert (await client.get("/indexnow-invalid.txt")).status_code == 404
+            response = await client.get(f"/indexnow-{key}.txt")
+            assert response.status_code == 200
+            assert response.headers["content-type"] == "text/plain; charset=utf-8"
+            assert response.text == key
+
+    asyncio.run(scenario())
+
+
 def test_radical_assets_and_font_license_are_local():
     for file in ("brand.svg","core.css","home.css","auth.css","workspace.css","overview.css",
                  "manrope-latin.woff2","manrope-cyrillic.woff2","FONT-LICENSE"):

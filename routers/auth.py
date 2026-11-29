@@ -495,6 +495,14 @@ async def robots_txt():
     return f"User-agent: *\nAllow: /\nSitemap: {PUBLIC_SITE}/sitemap.xml\n"
 
 
+@router.get("/indexnow-{key_name}.txt", response_class=PlainTextResponse, include_in_schema=False)
+async def indexnow_ownership(key_name: str):
+    key = os.getenv("INDEXNOW_KEY", "").strip()
+    if not re.fullmatch(r"[a-f0-9]{32}", key) or key_name != key:
+        raise HTTPException(404)
+    return key
+
+
 @router.get(SCHEDULE_AUDIT_PAGE, response_class=HTMLResponse)
 async def public_schedule_audit(request: Request, db: AsyncSession = Depends(get_db)):
     await marketing_funnel.capture_visit(request, db)

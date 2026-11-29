@@ -14,6 +14,12 @@ Object.assign(window.SafeOrbitLocaleCatalog ||= {}, {
   },
   "Реєстрації": { en: "Registrations", ru: "Регистрации", pl: "Rejestracje", zh: "注册" },
   "Запуски демо": { en: "Demo starts", ru: "Запуски демо", pl: "Uruchomienia wersji demo", zh: "启动演示" },
+  "Пошук враховується, коли браузер передає сайт, з якого відкрито сторінку. Пошукові запити не зберігаються.": {
+    en: "Search visits count when the browser reports the referring site. Search queries are never stored.",
+    ru: "Поисковые переходы учитываются, когда браузер передаёт адрес сайта-источника. Поисковые запросы не сохраняются.",
+    pl: "Wejścia z wyszukiwarek są liczone, gdy przeglądarka przekazuje witrynę odsyłającą. Zapytania nie są zapisywane.",
+    zh: "浏览器提供来源网站时才计入搜索访问。搜索查询不会被保存。",
+  },
   "Відкриття каси Creem": {
     en: "Creem checkouts opened", ru: "Открытия оплаты Creem", pl: "Otwarte płatności Creem", zh: "打开 Creem 付款页",
   },

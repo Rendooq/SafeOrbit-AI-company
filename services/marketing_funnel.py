@@ -21,7 +21,7 @@ LANDINGS = {
 SOURCES = {
     "linkedin", "facebook", "instagram", "spilno", "osyo", "product-radar", "product_radar",
     "g2", "capterra", "getapp", "software-advice", "telegram", "email", "referral",
-    "partner", "youtube", "reddit", "mikrolista",
+    "partner", "youtube", "reddit", "mikrolista", "google", "bing", "duckduckgo", "brave",
 }
 CAMPAIGN_KEYS = ("utm_source", "utm_medium", "utm_campaign")
 DIRECTORY_CAMPAIGNS = {
@@ -29,6 +29,14 @@ DIRECTORY_CAMPAIGNS = {
     "listedstartups.com": "listedstartups_product",
     "toolsforsellers.com": "toolsforsellers_commerce",
     "zearches.com": "zearches_product",
+}
+SEARCH_SOURCES = {
+    "google.com": "google",
+    "google.com.ua": "google",
+    "google.pl": "google",
+    "bing.com": "bing",
+    "duckduckgo.com": "duckduckgo",
+    "search.brave.com": "brave",
 }
 VISIT_SESSION_KEY = "campaign_visit"
 _TAG = re.compile(r"[a-z0-9][a-z0-9_-]{0,47}")
@@ -51,16 +59,18 @@ def campaign_tags(request) -> dict[str, str]:
     if tags or request.scope.get("path") not in LANDINGS:
         return tags
 
-    # Some directories require a clean product URL. Only use their host, never their full URL.
+    # Directory and search referrals use only the host, never the path or search query.
     try:
         referrer = urlsplit(request.headers.get("referer", ""))
         if referrer.scheme != "https" or referrer.username is not None:
             return tags
-        campaign = DIRECTORY_CAMPAIGNS.get((referrer.hostname or "").removeprefix("www."))
+        host = (referrer.hostname or "").removeprefix("www.")
     except ValueError:
         return tags
-    if campaign:
+    if campaign := DIRECTORY_CAMPAIGNS.get(host):
         return {"utm_source": "referral", "utm_medium": "directory", "utm_campaign": campaign}
+    if source := SEARCH_SOURCES.get(host):
+        return {"utm_source": source, "utm_medium": "organic", "utm_campaign": "organic_search"}
     return tags
 
 

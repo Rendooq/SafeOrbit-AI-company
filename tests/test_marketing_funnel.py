@@ -147,6 +147,29 @@ def test_directory_referrer_is_used_when_the_public_link_has_no_campaign_tags():
     asyncio.run(scenario())
 
 
+def test_organic_search_attributes_the_visit_without_saving_queries():
+    async def scenario():
+        async with test_app() as (visitor, other_visitor, sessions):
+            page = await visitor.get(auth.SALON_COST_PAGE, headers={
+                "Referer": "https://www.google.com.ua/search?q=sample-private-term",
+            })
+            assert page.status_code == 200
+            registration = await visitor.get("/register?industry=barbershop")
+            assert 'name="utm_source" value="google"' in registration.text
+            assert 'name="utm_medium" value="organic"' in registration.text
+            assert "sample-private-term" not in registration.text
+            pricing = await visitor.get("/taryfy")
+            assert 'name="utm_source" value="pricing"' not in pricing.text
+            await other_visitor.get(auth.SALON_COST_PAGE, headers={
+                "Referer": "https://unrelated.example/?destination=www.google.com.ua",
+            })
+            async with sessions() as db:
+                row = (await db.scalars(select(CampaignVisit))).one()
+                assert (row.source, row.campaign) == ("google", "organic_search")
+
+    asyncio.run(scenario())
+
+
 def test_print_guide_reports_the_missing_bleed_in_the_downloaded_sample():
     async def scenario():
         async with test_app() as (visitor, _, _):

@@ -103,6 +103,26 @@ def test_retail_marketing_links_preserve_campaign_and_preselect_industry():
     asyncio.run(scenario())
 
 
+def test_print_guide_reports_the_missing_bleed_in_the_downloaded_sample():
+    async def scenario():
+        async with test_app() as (visitor, _, _):
+            landing = await visitor.get(auth.PRINT_GUIDE_PAGE)
+            assert landing.status_code == 200
+            assert f'href="/{auth.PRINT_SAMPLE}" download' in landing.text
+            assert "Перевірені параметри в нормі" in landing.text
+            assert "Недостатній виліт BleedBox" in landing.text
+            report = auth.print_example_report()
+            assert [row[2] for row in report["rows"]] == ["3.0", "0.0"]
+            assert f'href="{auth.PRINT_GUIDE_PAGE}"' in (await visitor.get("/")).text
+            assert f'href="{auth.PRINT_GUIDE_PAGE}"' in (await visitor.get("/taryfy")).text
+            assert f"<loc>{auth.PUBLIC_SITE}{auth.PRINT_GUIDE_PAGE}</loc>" in (await visitor.get("/sitemap.xml")).text
+            assert 'href="/register?industry=print"' in landing.text
+            signup = await visitor.get("/register?industry=print")
+            assert 'value="print" data-plan="production" selected' in signup.text
+
+    asyncio.run(scenario())
+
+
 def test_creem_check_is_private_and_reports_prices_without_exposing_product_ids():
     async def scenario():
         async with test_app() as (visitor, _, sessions):

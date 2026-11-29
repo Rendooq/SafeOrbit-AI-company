@@ -120,8 +120,9 @@
         <a class="text-action" href="/zvirka-pisliaplaty">Приклад звірки післяплати для інтернет-магазинів {{ icon('up') }}</a>
       </div>
       <div class="industry-guide-grid">
+        {% set industry_pages = {'retail': '/crm-dlia-internet-mahazynu', 'print': '/perevirka-pdf-dlia-druku'} %}
         {% for key, industry, items in industries %}
-        <a class="industry-guide-item" href="{% if key == 'retail' %}/crm-dlia-internet-mahazynu{% else %}/register?industry={{ key }}{% endif %}">
+        <a class="industry-guide-item" href="{{ industry_pages.get(key, '/register?industry=' ~ key) }}">
           <h3>{{ industry.label }}</h3>
           <p>{% if key == 'other' %}Усі модулі, власний порядок і оформлення{% else %}{% for item in items %}<span>{{ item }}</span>{% if not loop.last %} · {% endif %}{% endfor %}{% endif %}</p>
           {% if industry.plan in plans %}<strong>€{{ '%.2f'|format(plans[industry.plan][1][1] / 100) }} / міс</strong>{% endif %}

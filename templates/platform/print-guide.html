@@ -1,0 +1,47 @@
+{% extends "platform/base.html" %}
+{% set page_title = "Перевірка PDF для друку" %}
+{% set description = "Подивіться, як SafeOrbit перевіряє формат і вильоти на двосторінковому PDF. Завантажте зразок і порівняйте результат." %}
+{% block title %}{{ page_title }} | SafeOrbit{% endblock %}
+{% block meta %}
+  <meta name="description" content="{{ description }}">
+  <link rel="canonical" href="{{ canonical }}">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="uk_UA">
+  <meta property="og:url" content="{{ canonical }}">
+  <meta property="og:title" content="{{ page_title }} | SafeOrbit">
+  <meta property="og:description" content="{{ description }}">
+{% endblock %}
+{% block locale_assets %}<script defer src="/static/locales/print-guide.js"></script>{% endblock %}
+{% block layout %}book-frame{% endblock %}
+{% block links %}<a href="/taryfy#plan-production">Тарифи</a>{% endblock %}
+{% block content %}
+  <header class="page-intro">
+    <h1>{{ page_title }}</h1>
+    <p>{{ description }}</p>
+    <div class="record-actions">
+      <a class="platform-button" href="{{ sample_url }}" download>Завантажити зразок PDF</a>
+      <a href="#print-report">Результат перевірки</a>
+    </div>
+  </header>
+  <div class="records">
+    <section class="platform-panel" id="print-report" aria-labelledby="print-report-title">
+      <h2 id="print-report-title">Результат перевірки</h2>
+      <p>У профілі прикладу задано формат A6 (105 × 148 мм), виліт 3 мм і мінімум 300 ppi для растрових зображень.</p>
+      <div class="table-scroll">
+        <table aria-labelledby="print-report-title">
+          <thead><tr>{% for label in result.headers %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead>
+          <tbody>{% for row in result.rows %}<tr><th scope="row">{{ row[0] }}</th>{% for value in row[1:] %}<td>{{ value }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+        </table>
+      </div>
+      <p>На першій сторінці є виліт 3 мм. На другій фон закінчується на лінії обрізу, тому звіт позначає недостатній виліт. У цьому зразку всі елементи векторні.</p>
+    </section>
+    <section class="platform-panel">
+      <h2>Перевіряйте макети за вимогами своєї типографії</h2>
+      <p>У Workshop можна налаштувати профіль друку й надіслати клієнту посилання на перевірку. Розміри, вильоти та мінімальну роздільність задаєте ви.</p>
+      <div class="record-actions">
+        <a class="platform-button" href="/register?industry=print">Створити акаунт</a>
+        <a href="/taryfy#plan-production">Переглянути тариф Workshop</a>
+      </div>
+    </section>
+  </div>
+{% endblock %}

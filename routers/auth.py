@@ -1,6 +1,7 @@
 import os
 import json
 import shutil
+from functools import lru_cache
 from uuid import uuid4
 from urllib.parse import urlencode
 from datetime import datetime, timedelta
@@ -42,6 +43,8 @@ SCHEDULE_AUDIT_PAGE = "/rozbir-rozkladu"
 SLOT_RECOVERY_PAGE = "/yak-zapovnyty-vilni-vikna-u-saloni"
 COD_GUIDE_PAGE = "/zvirka-pisliaplaty"
 RETAIL_PAGE = "/crm-dlia-internet-mahazynu"
+PRINT_GUIDE_PAGE = "/perevirka-pdf-dlia-druku"
+PRINT_SAMPLE = "static/templates/pryklad-maketa-a6.pdf"
 CAMPAIGN_KEYS = ("utm_source", "utm_medium", "utm_campaign")
 CAMPAIGN_SESSION_KEY = "marketing_campaign"
 
@@ -572,6 +575,22 @@ async def retail_landing(request: Request, db: AsyncSession = Depends(get_db)):
     ))
 
 
+@lru_cache(maxsize=1)
+def print_example_report():
+    return workspace_tools.preflight((ROOT / PRINT_SAMPLE).read_bytes(), "105", "148", "3", "300")
+
+
+@router.get(PRINT_GUIDE_PAGE, response_class=HTMLResponse)
+async def print_guide(request: Request, db: AsyncSession = Depends(get_db)):
+    await marketing_funnel.capture_visit(request, db)
+    campaign_attribution(request)
+    result = await run_in_threadpool(print_example_report)
+    return HTMLResponse(render_template(
+        "platform/print-guide.html", canonical=PUBLIC_SITE + PRINT_GUIDE_PAGE,
+        sample_url="/" + PRINT_SAMPLE, result=result,
+    ))
+
+
 @router.get("/sitemap.xml")
 async def sitemap_xml():
     return Response(
@@ -586,7 +605,8 @@ async def sitemap_xml():
         f'<url><loc>{PUBLIC_SITE}{SCHEDULE_AUDIT_PAGE}</loc></url>'
         f'<url><loc>{PUBLIC_SITE}{SLOT_RECOVERY_PAGE}</loc></url>'
         f'<url><loc>{PUBLIC_SITE}{COD_GUIDE_PAGE}</loc></url>'
-        f'<url><loc>{PUBLIC_SITE}{RETAIL_PAGE}</loc></url></urlset>',
+        f'<url><loc>{PUBLIC_SITE}{RETAIL_PAGE}</loc></url>'
+        f'<url><loc>{PUBLIC_SITE}{PRINT_GUIDE_PAGE}</loc></url></urlset>',
         media_type="application/xml",
     )
 

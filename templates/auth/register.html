@@ -1,14 +1,13 @@
 {% extends "auth/base.html" %}
 {% block title %}Створити робочий простір — SafeOrbit{% endblock %}
 {% block body_class %}auth-page register-page{% endblock %}
-{% block story_title %}Менше хаосу.<br>Більше<br><em>вашого бізнесу.</em>{% endblock %}
+{% block story_heading %}<div class="manifesto-headline">Менше хаосу.<br>Більше<br><em>вашого бізнесу.</em></div>{% endblock %}
 {% block story_description %}Дайте своїй команді простір.<br>Дайте своєму бізнесу наступний крок.{% endblock %}
 {% block top_link %}Вже маєте акаунт? <a href="/login">Увійти ↗</a>{% endblock %}
 {% block content %}
-<section class="auth-card register-card">
-  <span class="section-kicker">ПОЧНІМО З ГОЛОВНОГО</span>
-  <h2>Почніть по-новому<span class="title-dot">.</span></h2>
-  <p class="form-description">Розкажіть про себе. Ми підготуємо ваш робочий простір.</p>
+<section class="auth-card register-card" aria-labelledby="register-title">
+  <h1 id="register-title">Створити робочий простір</h1>
+  <p class="form-description">Реєстрація без оплати. Після входу ви зможете переглянути умови та придбати доступ.</p>
   <div class="steps" aria-label="Етапи реєстрації"><span class="step active" data-step-label="1"><b>1</b> Ваш бізнес</span><span class="step-line"></span><span class="step" data-step-label="2"><b>2</b> Підключення</span></div>
   <div class="form-alert" id="auth-error" role="alert" hidden></div>
   <form action="/register" method="post" enctype="multipart/form-data" id="register-form">
@@ -63,7 +62,6 @@
       {% if not plan1_active and not plan2_active %}<div class="info-note" data-standard-unavailable>Нові підключення Business тимчасово призупинено.</div>{% endif %}
       <label class="consent"><input type="checkbox" name="terms_accepted" value="yes" required><span><span data-standard-terms>Я ознайомився з <a href="/static/contract_business_monthly.pdf" target="_blank" rel="noopener">умовами Business</a> та <a href="/static/contract_plan2.pdf" target="_blank" rel="noopener">Business Pro</a> і погоджуюся з умовами обраного тарифу.</span><span data-industry-terms hidden>Я створюю безплатний акаунт. Умови підписки можна переглянути перед оплатою.</span></span></label>
       <div class="button-row"><button type="button" class="button-secondary" id="back-registration">← Назад</button><button class="button-primary" type="submit"><span>Створити акаунт</span><span aria-hidden="true">↗</span></button></div>
-      <p class="activation-note">Реєстрація без оплати. Після входу ви зможете переглянути умови та придбати доступ.</p>
     </fieldset>
     <noscript><style>.next-step,#back-registration{display:none}</style><p class="info-note">Заповніть обидва розділи форми нижче.</p></noscript>
   </form>

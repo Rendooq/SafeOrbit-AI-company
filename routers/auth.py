@@ -317,6 +317,7 @@ async def pending_activation_page(id: int, request: Request, db: AsyncSession = 
         documents_ready=bool(biz.nda_url and biz.contract_url), document_error=payment_error == "documents",
         online_offer=online_offer, offer_version=offer_version, offer_accepted=bool(acceptance),
         offer_error=payment_error == "terms", offer_path=f"/terms/subscription/{biz.plan_type}",
+        support_email=PUBLIC_SUPPORT_EMAIL,
     ))
 
 

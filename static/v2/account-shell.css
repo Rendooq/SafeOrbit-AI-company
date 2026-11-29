@@ -148,3 +148,50 @@ html body.radical-workspace #workspace-sidebar {
   .radical-workspace .workspace-topbar { padding: 3px 4px; gap: 2px; }
   .radical-workspace .workspace-topbar .topbar-right { gap: 2px; }
 }
+
+.demo-upgrade {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  padding: 14px 16px;
+  border: 1px solid var(--rail-rule);
+  border-radius: 12px;
+  color: var(--rail-ink);
+  background: var(--rail-surface);
+}
+.demo-upgrade h2 {
+  margin: 0 0 4px;
+  font-size: 1.05rem;
+  font-weight: 750;
+}
+.demo-upgrade p {
+  margin: 0;
+  color: var(--rail-muted);
+  font-size: .88rem;
+}
+.demo-upgrade-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+}
+.demo-upgrade-actions a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--rail-violet);
+  font-size: .88rem;
+  font-weight: 750;
+  text-underline-offset: .2em;
+}
+.demo-upgrade-actions a.demo-upgrade-primary {
+  padding: 7px 12px;
+  border: 1px solid var(--rail-rule);
+  border-radius: 8px;
+  color: var(--rail-ink);
+  background: var(--rail-selected);
+  text-decoration: none;
+}

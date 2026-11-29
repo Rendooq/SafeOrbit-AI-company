@@ -76,6 +76,8 @@ def test_free_registration_creates_a_restricted_workspace_without_payment_or_doc
                     assert "Обмежений доступ" in page and "Купити доступ · Creem" in page
                     assert "€9.90" in page and "Разове налаштування" not in page
                     assert "/static/contract_business_monthly.pdf" in page
+                    assert 'href="#access-documents-title"' in page
+                    assert 'href="mailto:Founde@safeorbit.com.pl"' in page
                     payments = (await db.scalars(select(CreemPayment).where(CreemPayment.business_id == company.id))).all()
                     assert [(row.product_id, row.cents, row.recurring) for row in payments] == [("prod_newmonthly", 990, True)]
                     provider.assert_not_awaited()
@@ -132,6 +134,8 @@ def test_online_plan_requires_approved_offer_and_activates_only_after_confirmed_
                 pending = submitted.headers["location"]
                 page = await owner.get(pending)
                 assert 'name="accept_offer"' in page.text and "/documents" not in page.text
+                assert 'href="#access-documents-title"' not in page.text
+                assert 'href="mailto:Founde@safeorbit.com.pl"' in page.text
                 refused = await post(owner, pending + "/pay", {})
                 assert refused.headers["location"].endswith("payment_error=terms")
                 async with sessions() as db:

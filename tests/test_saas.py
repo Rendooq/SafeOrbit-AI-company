@@ -46,6 +46,13 @@ def test_shell_scripts_run_only_once_and_names_are_escaped():
     assert "/static/vendor/" in page
     assert "https://cdn" not in page
     assert "chart.umd.min.js" not in page
+    assert 'id="demo-upgrade-title"' not in page
+
+    user.is_demo_workspace = True
+    demo = get_layout("<p>content</p>", user, "dash")
+    assert 'id="demo-upgrade-title"' in demo
+    assert 'href="/register?industry=barbershop"' in demo
+    assert 'href="/taryfy#plan-plan1"' in demo
     assert "radical-workspace" in page and "/static/v2/workspace.css" in page
     assert "/static/saas/workspace.css" not in page
 

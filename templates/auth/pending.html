@@ -13,6 +13,9 @@
   </div>
   {% if checkout_error %}<p role="alert" class="info-note">Не вдалося перевірити оплату. Спробуйте ще раз.</p>{% endif %}
   {% if limited %}
+    {% if not online_offer and not documents_ready and contract_path %}
+      <p class="activation-note"><a href="#access-documents-title">Обов’язкові документи для активації</a></p>
+    {% endif %}
     <section class="access-progress" aria-labelledby="access-progress-title">
       <h3 id="access-progress-title">Кроки підключення</h3>
       <ol>
@@ -73,6 +76,7 @@
     {% elif not payment_available or outstanding %}
       <p class="info-note">Оплата тимчасово недоступна. Поверніться на цю сторінку після входу.</p>
     {% endif %}
+    <p class="activation-note"><span>Підтримка</span> · <a href="mailto:{{ support_email }}">{{ support_email }}</a></p>
   {% else %}
     <a href="/login" class="button-primary" style="text-decoration:none"><span>До сторінки входу</span><span aria-hidden="true">→</span></a>
   {% endif %}

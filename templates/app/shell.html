@@ -21,9 +21,9 @@
   <script src="/static/saas/legacy.js?v=20261121-4"></script>
   <script src="/static/saas/workspace.js?v=account1" defer></script>
   <script src="/static/locales/catalog.js?v=complete-locales1" defer></script>
-  <script src="/static/locales/account.js?v=1" defer></script>
+  <script src="/static/locales/account.js?v=demo-upgrade" defer></script>
   <script src="/static/i18n.js?v=complete-locales1" defer></script>
-  <link rel="stylesheet" href="/static/v2/account-shell.css?v=3">
+  <link rel="stylesheet" href="/static/v2/account-shell.css?v=demo-upgrade">
   <link rel="stylesheet" href="/static/v2/theme.css?v=mobile-contrast-1">
   <script src="/static/v2/theme.js?v=sale-locales2" defer></script>
 </head>
@@ -50,7 +50,21 @@
       <div class="topbar-left"><button type="button" id="workspace-menu-toggle" class="icon-button" aria-label="Відкрити меню" aria-expanded="false" aria-controls="workspace-sidebar"><i class="fas fa-bars" aria-hidden="true"></i></button><span class="breadcrumb-root">Робочий простір</span><span class="breadcrumb-divider" aria-hidden="true">/</span><strong>{{ title }}</strong></div>
       <div class="topbar-right"><button type="button" class="command-trigger" id="workspace-search-toggle" aria-label="Швидкий перехід" aria-haspopup="dialog"><i class="fas fa-magnifying-glass" aria-hidden="true"></i><span>Швидкий перехід</span><kbd>Ctrl K</kbd></button>{% include "partials/theme-toggle.html" %}</div>
     </header>
-    <main id="workspace-content" class="workspace-content" tabindex="-1">{{ content | safe }}</main>
+    <main id="workspace-content" class="workspace-content" tabindex="-1">
+      {% if is_demo %}
+      <section class="demo-upgrade" aria-labelledby="demo-upgrade-title">
+        <div>
+          <h2 id="demo-upgrade-title">Готові відкрити власний кабінет?</h2>
+          <p>Створіть акаунт без оплати. Демо-дані до нього не переносяться.</p>
+        </div>
+        <div class="demo-upgrade-actions">
+          <a class="demo-upgrade-primary" href="/register?industry=barbershop">Створити акаунт</a>
+          <a href="/taryfy#plan-plan1">Переглянути тарифи</a>
+        </div>
+      </section>
+      {% endif %}
+      {{ content | safe }}
+    </main>
     <footer class="workspace-footer"><span>© 2026 SafeOrbit</span></footer>
   </div>
   <dialog id="workspace-command" class="command-dialog" aria-labelledby="command-title"><div class="command-head"><strong id="command-title">Швидкий перехід</strong><button type="button" id="command-close" class="icon-button" aria-label="Закрити пошук">×</button></div><input type="search" id="command-input" placeholder="Знайти сторінку…" autocomplete="off" aria-label="Пошук сторінок"><div id="command-results"></div><small class="command-hint">Esc — закрити · Enter — перейти</small></dialog>

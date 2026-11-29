@@ -18,6 +18,8 @@ Object.assign(window.SafeOrbitLocaleCatalog ||= {}, {
   "30 днів": {"en": "30 days", "ru": "30 дней", "pl": "30 dni", "zh": "30 天"},
   "Клієнти на день": {"en": "Clients on the schedule", "ru": "Клиенты в расписании", "pl": "Klienci w grafiku", "zh": "当日客户名单"},
   "На цю дату активних візитів немає.": {"en": "No active visits on this date.", "ru": "На эту дату нет активных визитов.", "pl": "Brak aktywnych wizyt w tym dniu.", "zh": "该日期没有有效预约。"},
+  "Готові відкрити власний кабінет?": {"en": "Ready to set up your own workspace?", "ru": "Готовы открыть свой кабинет?", "pl": "Chcesz założyć własny panel?", "zh": "准备开通自己的工作区了吗？"},
+  "Створіть акаунт без оплати. Демо-дані до нього не переносяться.": {"en": "Create an account for free. Demo data won't carry over.", "ru": "Создайте аккаунт без оплаты. Данные демо в него не переносятся.", "pl": "Utwórz konto bez opłat. Dane z wersji demo nie zostaną przeniesione.", "zh": "免费创建账户。演示数据不会转入新账户。"},
   "Тарифи для вашого бізнесу ↗": {"en": "Plans for your business ↗", "ru": "Тарифы для вашего бизнеса ↗", "pl": "Plany dla Twojej firmy ↗", "zh": "适合您企业的套餐 ↗"},
   "Документація API ↗": {"en": "API documentation ↗", "ru": "Документация API ↗", "pl": "Dokumentacja API ↗", "zh": "API 文档 ↗"},
   "Перевірте дату, час, назву послуги й суму запису.": {"en": "Check the appointment date, time, service name and price.", "ru": "Проверьте дату, время, название услуги и стоимость записи.", "pl": "Sprawdź datę, godzinę, nazwę usługi i cenę wizyty.", "zh": "请核对预约日期、时间、服务名称和价格。"},

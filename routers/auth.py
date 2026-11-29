@@ -52,18 +52,13 @@ PRODUCT_FEED_REFERENCE = "static/templates/pryklad-tsin-i-zalyshkiv.csv"
 PRINT_GUIDE_PAGE = "/perevirka-pdf-dlia-druku"
 PRINT_SAMPLE = "static/templates/pryklad-maketa-a6.pdf"
 BOOKING_QR_PAGE = "/qr-dlia-onlain-zapysu"
-CAMPAIGN_KEYS = ("utm_source", "utm_medium", "utm_campaign")
 CAMPAIGN_SESSION_KEY = "marketing_campaign"
 
 
 def campaign_attribution(request: Request | None) -> dict[str, str]:
     if request is None:
         return {}
-    campaign = {}
-    for key in CAMPAIGN_KEYS:
-        value = request.query_params.get(key, "").strip()[:100]
-        if value:
-            campaign[key] = value
+    campaign = marketing_funnel.campaign_tags(request)
     session = request.scope.get("session", {})
     if campaign:
         session[CAMPAIGN_SESSION_KEY] = campaign
@@ -461,7 +456,7 @@ async def salon_landing(request: Request = None, db: AsyncSession = Depends(get_
         query = request.query_params
         if query.get("ref") == "curlship" and not query.get("utm_source"):
             params = [(key, value) for key, value in query.multi_items()
-                      if key != "ref" and key not in CAMPAIGN_KEYS]
+                      if key != "ref" and key not in marketing_funnel.CAMPAIGN_KEYS]
             params.extend([("utm_source", "referral"), ("utm_medium", "directory"), ("utm_campaign", "curlship_salon")])
             return RedirectResponse(f"{SALON_PAGE}?{urlencode(params)}", status_code=302)
     await marketing_funnel.capture_visit(request, db)

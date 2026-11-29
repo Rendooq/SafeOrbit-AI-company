@@ -2,6 +2,7 @@
 from datetime import datetime, timedelta, timezone
 import logging
 import re
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 from sqlalchemy import case, exists, func, select, update
@@ -21,6 +22,13 @@ SOURCES = {
     "g2", "capterra", "getapp", "software-advice", "telegram", "email", "referral",
     "partner", "youtube", "reddit", "mikrolista",
 }
+CAMPAIGN_KEYS = ("utm_source", "utm_medium", "utm_campaign")
+DIRECTORY_CAMPAIGNS = {
+    "chipjourney.com": "chipjourney_product",
+    "listedstartups.com": "listedstartups_product",
+    "toolsforsellers.com": "toolsforsellers_commerce",
+    "zearches.com": "zearches_product",
+}
 VISIT_SESSION_KEY = "campaign_visit"
 _TAG = re.compile(r"[a-z0-9][a-z0-9_-]{0,47}")
 _TOKEN = re.compile(r"[a-f0-9]{32}")
@@ -33,21 +41,44 @@ def utc_now():
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
+def campaign_tags(request) -> dict[str, str]:
+    tags = {}
+    for key in CAMPAIGN_KEYS:
+        value = request.query_params.get(key, "").strip()[:100]
+        if value:
+            tags[key] = value
+    if tags or request.scope.get("path") not in LANDINGS:
+        return tags
+
+    # Some directories require a clean product URL. Only use their host, never their full URL.
+    try:
+        referrer = urlsplit(request.headers.get("referer", ""))
+        if referrer.scheme != "https" or referrer.username is not None:
+            return tags
+        campaign = DIRECTORY_CAMPAIGNS.get((referrer.hostname or "").removeprefix("www."))
+    except ValueError:
+        return tags
+    if campaign:
+        return {"utm_source": "referral", "utm_medium": "directory", "utm_campaign": campaign}
+    return tags
+
+
 async def capture_visit(request, db):
     if request is None or "session" not in request.scope:
         return
     if request.method != "GET" or request.url.path not in LANDINGS:
         return
-    session = request.session
-    source = request.query_params.get("utm_source", "").strip().lower()
-    if source not in SOURCES:
-        return
     agent = request.headers.get("user-agent", "")
     if not agent or _PREVIEW.search(agent) or request.headers.get("purpose") == "prefetch":
         return
-    campaign = request.query_params.get("utm_campaign", "").strip().lower()
+    tags = campaign_tags(request)
+    source = tags.get("utm_source", "").lower()
+    if source not in SOURCES:
+        return
+    campaign = tags.get("utm_campaign", "").lower()
     campaign = campaign if _TAG.fullmatch(campaign) else ""
     moment = utc_now()
+    session = request.session
     identity = [source, campaign, moment.date().isoformat()]
     previous = session.get(VISIT_SESSION_KEY)
     if isinstance(previous, dict) and previous.get("identity") == identity:

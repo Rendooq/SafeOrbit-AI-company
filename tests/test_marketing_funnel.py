@@ -124,6 +124,28 @@ def test_salon_directory_links_are_attributed_to_their_campaigns():
     asyncio.run(scenario())
 
 
+def test_directory_referrer_is_used_when_the_public_link_has_no_campaign_tags():
+    async def scenario():
+        async with test_app() as (visitor, second_visitor, sessions):
+            referer = {"Referer": "https://www.chipjourney.com/directory/?site=safeorbit"}
+            await visitor.get("/", headers=referer)
+            await visitor.get("/", headers=referer)
+            registration = await visitor.get("/register?industry=retail")
+            assert 'name="utm_campaign" value="chipjourney_product"' in registration.text
+            assert 'name="utm_medium" value="directory"' in registration.text
+            await second_visitor.get("/", headers={"Referer": "https://chipjourney.com.example/"})
+            await second_visitor.get("/", headers={"Referer": "https://[malformed"})
+            await second_visitor.get("/", headers={**referer, "User-Agent": "DirectoryPreviewBot"})
+            await second_visitor.get("/?utm_source=referral&utm_campaign=explicit", headers=referer)
+            async with sessions() as db:
+                rows, _ = await marketing_funnel.report(db, 30)
+                assert {tuple(row[:3]) for row in rows} == {
+                    ("referral", "chipjourney_product", 1), ("referral", "explicit", 1),
+                }
+
+    asyncio.run(scenario())
+
+
 def test_print_guide_reports_the_missing_bleed_in_the_downloaded_sample():
     async def scenario():
         async with test_app() as (visitor, _, _):

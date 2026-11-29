@@ -23,7 +23,7 @@ from models import ActivationDocument, Business, CreemPayment, GlobalPaymentSett
 from models_platform import CreemTermsAcceptance
 from utils.security import hash_password, verify_password
 from services.demo_workspace import DEMO_SESSION_KEY, demo_workspaces
-from services import creem, marketing_funnel, phone_auth
+from services import creem, marketing_funnel, phone_auth, workspace_tools
 from services.creem_billing import accepted_offer, record_paid_checkout
 from services.workspace_catalog import INDUSTRIES, MODULES, PLAN_NAMES, allowed_modules, industry_plan
 from utils.templates import login_html, render_template
@@ -542,12 +542,22 @@ async def public_slot_recovery(request: Request, db: AsyncSession = Depends(get_
     ))
 
 
+def cod_example_report():
+    samples = ROOT / "static" / "templates"
+    return workspace_tools.reconcile(
+        (samples / "pisliaplata-vidpravlennia.csv").read_text(encoding="utf-8"),
+        (samples / "pisliaplata-vyplaty.csv").read_text(encoding="utf-8"),
+    )
+
+
 @router.get(COD_GUIDE_PAGE, response_class=HTMLResponse)
 async def public_cod_guide(request: Request, db: AsyncSession = Depends(get_db)):
     await marketing_funnel.capture_visit(request, db)
     campaign_attribution(request)
+    report = await run_in_threadpool(cod_example_report)
     return HTMLResponse(render_template(
         "platform/cod-guide.html", canonical=PUBLIC_SITE + COD_GUIDE_PAGE, public_site=PUBLIC_SITE,
+        report=report,
     ))
 
 

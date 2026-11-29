@@ -31,6 +31,14 @@ Object.assign(window.SafeOrbitLocaleCatalog ||= {}, {
   "Перераховано": {en: "Paid out", ru: "Перечислено", pl: "Wypłacono", zh: "实际到账"},
   "Різниця": {en: "Difference", ru: "Разница", pl: "Różnica", zh: "差额"},
   "Разом": {en: "Total", ru: "Итого", pl: "Razem", zh: "合计"},
+  "Показати звіт звірки": {en: "Show reconciliation report", ru: "Показать отчёт сверки", pl: "Pokaż raport uzgodnienia", zh: "显示对账报告"},
+  "Цей звіт побудовано з двох CSV нижче. У ньому показано лише відправлення, які потребують перевірки.": {
+    en: "This report uses the two CSV files below. It shows only shipments that need checking.",
+    ru: "Отчёт построен по двум CSV-файлам ниже. В нём только отправления, которые нужно проверить.",
+    pl: "Raport korzysta z dwóch plików CSV poniżej. Pokazuje tylko przesyłki wymagające sprawdzenia.",
+    zh: "此报告使用下方两个 CSV 文件，仅显示需要核查的发货记录。",
+  },
+  "Розбіжності у прикладі": {en: "Discrepancies in the example", ru: "Расхождения в примере", pl: "Rozbieżności w przykładzie", zh: "示例中的差异"},
   "Підготуйте два реєстри": {en: "Prepare two registers", ru: "Подготовьте два реестра", pl: "Przygotuj dwa rejestry", zh: "准备两份清单"},
   "Вивантажте відправлення та виплати. Для звірки достатньо стовпців «ТТН» і «Сума» в кожному CSV. Спершу перевірте дати переказів, комісії та повернені відправлення.": {
     en: "Export shipments and payouts. Each CSV only needs a tracking number and an amount column. Start by checking transfer dates, fees, and returns.",

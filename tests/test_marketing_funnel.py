@@ -123,6 +123,38 @@ def test_print_guide_reports_the_missing_bleed_in_the_downloaded_sample():
     asyncio.run(scenario())
 
 
+def test_public_booking_qr_generates_a_download_and_rejects_invalid_links():
+    import base64
+    import re
+
+    async def scenario():
+        async with test_app() as (visitor, _, _):
+            landing = await visitor.get(auth.BOOKING_QR_PAGE)
+            assert landing.status_code == 200
+            assert f'action="{auth.BOOKING_QR_PAGE}"' in landing.text
+            assert 'id="booking-qr-result"' not in landing.text
+            assert f'href="{auth.BOOKING_QR_PAGE}"' in (await visitor.get(auth.SALON_PAGE)).text
+            assert f"<loc>{auth.PUBLIC_SITE}{auth.BOOKING_QR_PAGE}</loc>" in (await visitor.get("/sitemap.xml")).text
+
+            without_token = await visitor.post(auth.BOOKING_QR_PAGE, data={"booking_url": "https://example.com/reserve"})
+            assert without_token.status_code == 403
+            denied = await post(visitor, auth.BOOKING_QR_PAGE, {"booking_url": "https://user:pass@example.com/"})
+            assert denied.status_code == 422
+            assert "user:pass" not in denied.text
+            assert "data:image/png" not in denied.text
+
+            url = "https://example.com/reserve?service=cut&room=3"
+            result = await post(visitor, auth.BOOKING_QR_PAGE, {"booking_url": url})
+            assert result.status_code == 200
+            assert 'download="qr-onlain-zapys.png"' in result.text
+            assert 'content="noindex"' in result.text
+            assert result.headers["cache-control"] == "private, no-store"
+            payload = re.search(r'src="data:image/png;base64,([^"]+)"', result.text).group(1)
+            assert base64.b64decode(payload).startswith(bytes.fromhex("89504e470d0a1a0a"))
+
+    asyncio.run(scenario())
+
+
 def test_creem_check_is_private_and_reports_prices_without_exposing_product_ids():
     async def scenario():
         async with test_app() as (visitor, _, sessions):

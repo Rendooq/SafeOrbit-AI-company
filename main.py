@@ -174,7 +174,7 @@ async def add_security_headers(request: Request, call_next):
     response.headers["X-Frame-Options"] = "SAMEORIGIN"
     response.headers["X-XSS-Protection"] = "1; mode=block"
     private_preview = request.url.path.startswith("/maket/")
-    if private_preview or request.url.path in {"/", "/login", "/register", "/maistry", "/workspace"} or request.url.path.startswith(("/pending-activation/", "/maistry/", "/workspace/", "/proposals/", "/books/", "/login/", "/register/", "/terms/subscription/")):
+    if private_preview or request.url.path in {"/", "/login", "/register", "/maistry", "/workspace", auth.BOOKING_QR_PAGE} or request.url.path.startswith(("/pending-activation/", "/maistry/", "/workspace/", "/proposals/", "/books/", "/login/", "/register/", "/terms/subscription/")):
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
             "img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; "

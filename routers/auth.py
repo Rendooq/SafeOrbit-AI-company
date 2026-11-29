@@ -1,15 +1,18 @@
 import os
 import json
 import shutil
+from base64 import b64encode
 from functools import lru_cache
+from io import BytesIO
 from uuid import uuid4
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 from datetime import datetime, timedelta
 from typing import Annotated, Optional
 import logging
 import re
 
 import httpx
+import qrcode
 from fastapi import APIRouter, HTTPException, BackgroundTasks, Depends, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from sqlalchemy import select
@@ -45,6 +48,7 @@ COD_GUIDE_PAGE = "/zvirka-pisliaplaty"
 RETAIL_PAGE = "/crm-dlia-internet-mahazynu"
 PRINT_GUIDE_PAGE = "/perevirka-pdf-dlia-druku"
 PRINT_SAMPLE = "static/templates/pryklad-maketa-a6.pdf"
+BOOKING_QR_PAGE = "/qr-dlia-onlain-zapysu"
 CAMPAIGN_KEYS = ("utm_source", "utm_medium", "utm_campaign")
 CAMPAIGN_SESSION_KEY = "marketing_campaign"
 
@@ -592,6 +596,52 @@ async def print_guide(request: Request, db: AsyncSession = Depends(get_db)):
     ))
 
 
+booking_qr_limiter = AttemptLimiter(limit=15)
+
+
+def booking_qr_html(status=200, **context):
+    return HTMLResponse(render_template(
+        "platform/booking-qr.html", canonical=PUBLIC_SITE + BOOKING_QR_PAGE, **context,
+    ), status_code=status)
+
+
+def valid_booking_url(value: str) -> bool:
+    try:
+        if len(value.encode()) > 512 or not value.isprintable() or any(c.isspace() for c in value) or chr(92) in value:
+            return False
+        parts = urlsplit(value)
+        port = parts.port
+        return (parts.scheme == "https" and bool(parts.hostname)
+                and parts.username is None and parts.password is None and port != 0)
+    except ValueError:
+        return False
+
+
+def booking_qr_image(url: str) -> str:
+    output = BytesIO()
+    qrcode.make(url, box_size=10, border=4).save(output, format="PNG")
+    return "data:image/png;base64," + b64encode(output.getvalue()).decode("ascii")
+
+
+@router.get(BOOKING_QR_PAGE, response_class=HTMLResponse)
+async def booking_qr_page(request: Request, db: AsyncSession = Depends(get_db)):
+    await marketing_funnel.capture_visit(request, db)
+    campaign_attribution(request)
+    return booking_qr_html()
+
+
+@router.post(BOOKING_QR_PAGE, response_class=HTMLResponse)
+async def generate_booking_qr(request: Request, booking_url: str = Form("")):
+    remote = request.client.host if request.client else "unknown"
+    if not booking_qr_limiter.allow(remote):
+        return booking_qr_html(429, error="Забагато спроб. Спробуйте за хвилину.")
+    url = booking_url.strip()
+    if not valid_booking_url(url):
+        return booking_qr_html(422, error="Вкажіть повну адресу для запису, яка починається з https:// і має до 512 байтів.")
+    image = await run_in_threadpool(booking_qr_image, url)
+    return booking_qr_html(booking_url=url, image=image)
+
+
 @router.get("/sitemap.xml")
 async def sitemap_xml():
     return Response(
@@ -607,7 +657,8 @@ async def sitemap_xml():
         f'<url><loc>{PUBLIC_SITE}{SLOT_RECOVERY_PAGE}</loc></url>'
         f'<url><loc>{PUBLIC_SITE}{COD_GUIDE_PAGE}</loc></url>'
         f'<url><loc>{PUBLIC_SITE}{RETAIL_PAGE}</loc></url>'
-        f'<url><loc>{PUBLIC_SITE}{PRINT_GUIDE_PAGE}</loc></url></urlset>',
+        f'<url><loc>{PUBLIC_SITE}{PRINT_GUIDE_PAGE}</loc></url>'
+        f'<url><loc>{PUBLIC_SITE}{BOOKING_QR_PAGE}</loc></url></urlset>',
         media_type="application/xml",
     )
 

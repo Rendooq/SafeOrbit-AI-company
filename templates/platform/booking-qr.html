@@ -1,0 +1,55 @@
+{% extends "platform/base.html" %}
+{% set page_title = "QR-код для онлайн-запису" %}
+{% set description = "Вставте посилання для запису клієнтів, завантажте QR-код у PNG або роздрукуйте картку для стійки адміністратора." %}
+{% block title %}{{ page_title }} | SafeOrbit{% endblock %}
+{% block meta %}
+  <meta name="description" content="{{ description }}">
+  <link rel="canonical" href="{{ canonical }}">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="uk_UA">
+  <meta property="og:url" content="{{ canonical }}">
+  <meta property="og:title" content="{{ page_title }} | SafeOrbit">
+  <meta property="og:description" content="{{ description }}">
+  {% if image %}<meta name="robots" content="noindex">{% endif %}
+{% endblock %}
+{% block surface %}booking-qr-page{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/v2/booking-qr.css">{% endblock %}
+{% block locale_assets %}<script defer src="/static/locales/booking-qr.js"></script><script defer src="/static/v2/booking-qr.js"></script>{% endblock %}
+{% block layout %}narrow-frame{% endblock %}
+{% block links %}<a href="/crm-dlia-saloniv">CRM для салонів</a><a href="/taryfy#plan-plan1">Тарифи</a>{% endblock %}
+{% block content %}
+  <header class="page-intro">
+    <h1>{{ page_title }}</h1>
+    <p>{{ description }}</p>
+  </header>
+  <div class="records">
+    <section class="platform-panel qr-form">
+      <form method="post" action="/qr-dlia-onlain-zapysu">
+        <label for="booking-url">Посилання на сторінку запису
+          <input id="booking-url" name="booking_url" type="url" inputmode="url" autocomplete="off" maxlength="512"
+                 required placeholder="https://example.com/booking" value="{{ booking_url or '' }}">
+        </label>
+        <button type="submit" class="platform-button">Створити QR-код для запису</button>
+      </form>
+      <p class="fine">SafeOrbit створює код з адреси, яку ви ввели. Ми не відкриваємо це посилання й не зберігаємо його.</p>
+    </section>
+    {% if image %}
+    <section class="platform-panel" id="booking-qr-result" aria-labelledby="booking-qr-title">
+      <div class="qr-print-card">
+        <h2 id="booking-qr-title">Запишіться онлайн</h2>
+        <p>Відскануйте код камерою телефона.</p>
+        <img src="{{ image }}" alt="QR-код для онлайн-запису">
+      </div>
+      <div class="record-actions qr-result-actions">
+        <a class="platform-button" href="{{ image }}" download="qr-onlain-zapys.png">Завантажити PNG</a>
+        <button type="button" id="print-booking-qr" class="platform-button secondary" hidden>Роздрукувати картку</button>
+      </div>
+    </section>
+    {% endif %}
+    <section class="platform-panel qr-next">
+      <h2>Ще немає посилання для запису?</h2>
+      <p>Перегляньте, як клієнти обирають послугу й майстра, а запис з’являється у спільному календарі.</p>
+      <a href="/video-onlain-zapys">Відкрити відео</a>
+    </section>
+  </div>
+{% endblock %}

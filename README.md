@@ -4,8 +4,10 @@ SafeOrbit допомагає салонам краси, барбершопам �
 
 - [Можливості CRM для салонів](https://safeorbit.com.pl/crm-dlia-saloniv?utm_source=referral&utm_medium=github&utm_campaign=readme_intro)
 - [Відкрити безкоштовне демо](https://safeorbit.com.pl/login-demo)
+- [Спробувати онлайн-запис очима клієнта](https://safeorbit.com.pl/video-onlain-zapys?utm_source=referral&utm_medium=github&utm_campaign=readme_booking)
 - [Переглянути тарифи](https://safeorbit.com.pl/taryfy)
 - [Завантажити безкоштовний журнал записів в Excel](https://safeorbit.com.pl/shablon-zhurnalu-zapysiv)
+- [Розрахувати собівартість послуги й точку окупності](https://safeorbit.com.pl/kalkuliator-sobivartosti-posluhy?utm_source=referral&utm_medium=github&utm_campaign=readme_salon_cost)
 
 ## Local development (PowerShell)
 

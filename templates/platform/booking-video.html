@@ -13,7 +13,10 @@
   <script type="application/ld+json">{{ video | tojson }}</script>
 {% endblock %}
 {% block styles %}<link rel="stylesheet" href="/static/v2/booking-video.css">{% endblock %}
-{% block locale_assets %}<script defer src="/static/locales/booking-video.js"></script>{% endblock %}
+{% block locale_assets %}
+  <script defer src="/static/locales/booking-video.js"></script>
+  <script defer src="/static/locales/widget.js?v=demo-booking"></script>
+{% endblock %}
 {% block layout %}narrow-frame{% endblock %}
 {% block links %}<a href="/crm-dlia-saloniv">CRM для салонів</a><a href="/taryfy">Тарифи</a>{% endblock %}
 {% block content %}
@@ -27,6 +30,9 @@
     <source src="{{ video.contentUrl }}" type="video/mp4">
     <a href="{{ video.contentUrl }}">Відкрити відео</a>
   </video>
-  <a class="platform-button" href="/login-demo">Відкрити безкоштовне демо</a>
+  <div class="record-actions">
+    <a class="platform-button" href="/login-demo?view=booking">Спробувати запис як клієнт</a>
+    <a class="platform-button secondary" href="/login-demo">Відкрити безкоштовне демо</a>
+  </div>
 </article>
 {% endblock %}

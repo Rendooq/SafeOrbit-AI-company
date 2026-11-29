@@ -13,7 +13,11 @@ from config import UA_TZ
 from models import Base, Business, User, Customer, Appointment, Master, Service, Product
 
 DEMO_USER_ID = 1
+DEMO_BUSINESS_ID = 1
 DEMO_SESSION_KEY = "demo_workspace"
+DEMO_BOOKING_PATH = "/widget/demo"
+DEMO_BOOKING_START = "/login-demo?view=booking"
+DEMO_BOOKING_DAY = "demo_booking_day"
 DEMO_TTL = 3600
 MAX_WORKSPACES = 32
 
@@ -41,23 +45,23 @@ async def seed(workspace):
     async with workspace.engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
     async with workspace.sessions.begin() as db:
-        db.add(Business(id=1, name="Studio North • Демо", type="barbershop", is_active=True))
+        db.add(Business(id=DEMO_BUSINESS_ID, name="Studio North • Демо", type="barbershop", is_active=True))
         await db.flush()
-        db.add(User(id=DEMO_USER_ID, username="Demo Owner", password="!", role="owner", business_id=1))
+        db.add(User(id=DEMO_USER_ID, username="Demo Owner", password="!", role="owner", business_id=DEMO_BUSINESS_ID))
         for index, name in enumerate(("Анна Мороз", "Олександр Кравчук"), 1):
-            db.add(Master(id=index, business_id=1, name=name, role="Стиліст", is_active=True))
+            db.add(Master(id=index, business_id=DEMO_BUSINESS_ID, name=name, role="Стиліст", is_active=True))
         services = [("Стрижка", 650), ("Укладка", 450), ("Фарбування", 1400)]
         for name, price in services:
-            db.add(Service(business_id=1, name=name, price=price, duration=60))
+            db.add(Service(business_id=DEMO_BUSINESS_ID, name=name, price=price, duration=60))
         for index, name in enumerate(("Марія Коваль", "Ірина Савчук", "Андрій Шевченко", "Дмитро Мельник"), 1):
-            db.add(Customer(id=index, business_id=1, name=name, phone_number=f"+1202555010{index}"))
-        db.add(Product(business_id=1, name="Шампунь для щоденного догляду", sku="SH-001", stock=2, unit_cost=420))
+            db.add(Customer(id=index, business_id=DEMO_BUSINESS_ID, name=name, phone_number=f"+1202555010{index}"))
+        db.add(Product(business_id=DEMO_BUSINESS_ID, name="Шампунь для щоденного догляду", sku="SH-001", stock=2, unit_cost=420))
         await db.flush()
         morning = datetime.now(UA_TZ).replace(hour=9, minute=0, second=0, microsecond=0, tzinfo=None)
         for index, offset in enumerate((-5, -3, -2, -1, 0, 0, 1, 3)):
             name, price = services[index % len(services)]
             db.add(Appointment(
-                business_id=1, customer_id=index % 4 + 1, master_id=index % 2 + 1,
+                business_id=DEMO_BUSINESS_ID, customer_id=index % 4 + 1, master_id=index % 2 + 1,
                 appointment_time=morning + timedelta(days=offset, hours=index % 4),
                 service_type=name, cost=price, status="completed" if offset < 0 else "confirmed",
             ))

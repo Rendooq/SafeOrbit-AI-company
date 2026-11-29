@@ -4,7 +4,7 @@ from typing import Optional
 from datetime import datetime, time as clock_time, timedelta
 
 import httpx
-from fastapi import APIRouter, Depends, Form, HTTPException, Response
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse, HTMLResponse
 from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,17 +12,79 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from config import LABELS, UA_TZ
 from database import get_db
 from models import ActionLog, Appointment, Business, Customer, Master, Service, Integration
+from services.demo_workspace import (
+    DEMO_BOOKING_DAY, DEMO_BOOKING_PATH, DEMO_BOOKING_START, DEMO_BUSINESS_ID, DEMO_SESSION_KEY, demo_workspaces,
+)
 from services.integrations import (push_to_beauty_pro, push_to_cleverbox,
                                     push_to_integrica, push_to_luckyfit,
                                     push_to_uspacy)
 from services.notifications import send_new_appointment_notifications
 from services.marketplace import conflicts, date_in_range, now, occupied
+from utils.request_security import protect_forms
 
 router = APIRouter(prefix="/widget", tags=["Widget"])
 logger = logging.getLogger(__name__)
+DEMO_GUEST_PHONE = "+12025550109"
+
+
+@router.get("/demo", response_class=HTMLResponse)
+async def demo_booking_widget(request: Request):
+    try:
+        async with demo_workspaces.database(request.session.get(DEMO_SESSION_KEY), touch=True) as db:
+            return await render_booking_widget(
+                DEMO_BUSINESS_ID, db, demo=True, booked_day=request.session.get(DEMO_BOOKING_DAY),
+            )
+    except HTTPException as exc:
+        if exc.status_code != 410:
+            raise
+        return RedirectResponse(DEMO_BOOKING_START, status_code=303)
+
+
+@router.get("/demo/slots")
+async def demo_booking_slots(request: Request, day: str, service: str, master_id: int | None = None):
+    async with demo_workspaces.database(request.session.get(DEMO_SESSION_KEY), touch=True) as db:
+        return await public_booking_slots(DEMO_BUSINESS_ID, day, service, master_id, db)
+
+
+@router.post("/demo/book")
+async def create_demo_booking(
+    request: Request, date: str = Form(...), time: str = Form(...), service: str = Form(...),
+    master_id: str = Form(""),
+):
+    async with demo_workspaces.database(request.session.get(DEMO_SESSION_KEY), touch=True) as db:
+        try:
+            specialist = int(master_id) if master_id else None
+        except ValueError as exc:
+            raise HTTPException(400, "Недоступний спеціаліст") from exc
+        slots = await public_booking_slots(DEMO_BUSINESS_ID, date, service, specialist, db)
+        if time not in slots["times"]:
+            return RedirectResponse(f"{DEMO_BOOKING_PATH}?msg=taken", status_code=303)
+        selected = await db.scalar(select(Service).where(
+            Service.business_id == DEMO_BUSINESS_ID, Service.name == service,
+        ).order_by(Service.id).limit(1))
+        guest = await db.scalar(select(Customer).where(
+            Customer.business_id == DEMO_BUSINESS_ID, Customer.phone_number == DEMO_GUEST_PHONE,
+        ))
+        if guest is None:
+            guest = Customer(business_id=DEMO_BUSINESS_ID, name="Гість демо", phone_number=DEMO_GUEST_PHONE)
+            db.add(guest)
+            await db.flush()
+        appointment_time = datetime.fromisoformat(f"{date}T{time}")
+        db.add(Appointment(
+            business_id=DEMO_BUSINESS_ID, customer_id=guest.id, master_id=specialist,
+            appointment_time=appointment_time, service_type=selected.name, cost=selected.price, source="widget",
+        ))
+        await db.commit()
+        request.session[DEMO_BOOKING_DAY] = appointment_time.date().isoformat()
+    return RedirectResponse(DEMO_BOOKING_PATH, status_code=303)
+
 
 @router.get("/{business_id}")
 async def public_booking_widget(business_id: int, db: AsyncSession = Depends(get_db)):
+    return await render_booking_widget(business_id, db)
+
+
+async def render_booking_widget(business_id: int, db: AsyncSession, *, demo: bool = False, booked_day: str | None = None):
     biz = await db.get(Business, business_id)
     if not biz or not biz.is_active: 
         return HTMLResponse("Бізнес не знайдено або заблоковано", status_code=404)
@@ -41,6 +103,36 @@ async def public_booking_widget(business_id: int, db: AsyncSession = Depends(get
     }.get(biz.type, {"details": "Деталі візиту", "date": "Оберіть дату", "time": "Оберіть час", "btn": "Підтвердити запис"})
     
     icon_details = "fa-shopping-bag" if biz.type == 'retail' else "fa-cut"
+    title = "Демо онлайн-запису" if demo else f"Онлайн-запис | {html.escape(biz.name)}"
+    heading = "Демо онлайн-запису" if demo else html.escape(biz.name)
+    intro = ("Оберіть час як клієнт і перевірте створений візит у календарі."
+             if demo else "Оберіть послугу та зручний час")
+    booking_action = f"{DEMO_BOOKING_PATH}/book" if demo else f"/widget/book/{business_id}"
+    slots_url = f"{DEMO_BOOKING_PATH}/slots" if demo else f"/widget/{business_id}/slots"
+    contacts = """
+                <div class="glass-card">
+                    <h5 class="section-title">Контакти для демо</h5>
+                    <p class="mb-0">Запис створюється для гостя демо. Вводити ім’я чи телефон не потрібно.</p>
+                </div>
+    """ if demo else """
+                <div class="glass-card animate-up" style="animation-delay: 0.7s;">
+                    <h5 class="section-title"><i class="fas fa-user text-primary opacity-75"></i> Ваші контакти</h5>
+                    <div class="mb-3"><input name="name" class="input-modern" required placeholder="Ім'я"></div>
+                    <div><input name="phone" type="tel" class="input-modern" required placeholder="+380..."></div>
+                </div>
+    """
+    calendar_link = ""
+    if demo:
+        calendar_url = "/admin"
+        if booked_day:
+            calendar_url += f"?day={html.escape(booked_day, quote=True)}#day-agenda"
+        calendar_link = f'<a class="btn btn-outline-light btn-sm mt-3" href="{calendar_url}">Календар демо</a>'
+    confirmation = """
+                <div class="glass-card" role="status">
+                    <p class="fw-bold mb-1">Демозапис створено.</p>
+                    <p class="mb-0">Відкрийте календар, щоб побачити цей візит.</p>
+                </div>
+    """ if demo and booked_day else ""
 
     delivery_html = f"""
                 <div class="glass-card animate-up" style="animation-delay: 0.75s;">
@@ -49,12 +141,12 @@ async def public_booking_widget(business_id: int, db: AsyncSession = Depends(get
                 </div>
     """ if biz.type == 'retail' else ""
 
-    html_content = f"""<!DOCTYPE html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"><title>Онлайн-запис | {html.escape(biz.name)}</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    html_content = f"""<!DOCTYPE html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>{title}</title>
+    <link href="/static/vendor/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/static/vendor/fontawesome/css/all.min.css">
+    <link rel="stylesheet" href="/static/v2/core.css">
     <script defer src="/static/locales/catalog.js?v=complete-locales1"></script>
-    <script defer src="/static/locales/widget.js?v=1"></script>
+    <script defer src="/static/locales/widget.js?v=demo-booking"></script>
     <script defer src="/static/i18n.js?v=complete-locales1"></script>
     <style>
         *, *::before, *::after {{ box-sizing: border-box; }}
@@ -97,6 +189,7 @@ async def public_booking_widget(business_id: int, db: AsyncSession = Depends(get
         }}
         @keyframes slideUp {{ from {{ opacity: 0; transform: translateY(20px); }} to {{ opacity: 1; transform: translateY(0); }} }}
         .animate-up {{ animation: slideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; opacity: 0; }}
+        @media (prefers-reduced-motion: reduce) {{ .animate-up {{ opacity: 1; }} }}
         
         .header-block {{ 
             background: var(--glass-bg); 
@@ -172,6 +265,7 @@ async def public_booking_widget(business_id: int, db: AsyncSession = Depends(get
             flex: 0 0 calc(25% - 0.5rem); 
             min-width: 75px; 
             background: rgba(255,255,255,0.08); 
+            border: 1px solid transparent;
             border: 1px solid var(--glass-border); 
             border-radius: 24px; 
             padding: 1.2rem 0.5rem; 
@@ -279,22 +373,24 @@ async def public_booking_widget(business_id: int, db: AsyncSession = Depends(get
         
         <div class="header-block">
             <div class="avatar-wrapper animate-up" style="animation-delay: 0.1s;">{html.escape(biz.name[0].upper() if biz.name else 'S')}</div>
-            <h3 class="fw-bold mb-1 animate-up" style="animation-delay: 0.2s; letter-spacing: -0.03em;">{html.escape(biz.name)}</h3>
-            <p class="animate-up mb-0" style="animation-delay: 0.3s;">Оберіть послугу та зручний час</p>
+            <h3 class="fw-bold mb-1 animate-up" style="animation-delay: 0.2s; letter-spacing: -0.03em;">{heading}</h3>
+            <p class="animate-up mb-0" style="animation-delay: 0.3s;">{intro}</p>
+            {calendar_link}
         </div>
         
         <div class="booking-container">
-            <form action="/widget/book/{business_id}" method="post" id="bookingForm">
+            {confirmation}
+            <form action="{booking_action}" method="post" id="bookingForm">
                 <div class="glass-card animate-up" style="animation-delay: 0.4s;">
                     <h5 class="section-title"><i class="fas {icon_details} text-primary opacity-75"></i> {w_l['details']}</h5>
                     <div class="mb-3">
-                        <select name="service" class="input-modern" required>
+                        <select name="service" class="input-modern" aria-label="{html.escape(l['service_single'])}" required>
                             <option value="" disabled selected hidden>Оберіть {l['service_single'].lower()}...</option>
                             {s_opts}
                         </select>
                     </div>
                     <div>
-                        <select name="master_id" class="input-modern">
+                        <select name="master_id" class="input-modern" aria-label="{html.escape(l['master_single'])}">
                             <option value="">Будь-який {l['master_single'].lower()}</option>
                             {m_opts}
                         </select>
@@ -315,11 +411,7 @@ async def public_booking_widget(business_id: int, db: AsyncSession = Depends(get
                     <input type="hidden" name="time" id="selectedTime" required>
                 </div>
                 
-                <div class="glass-card animate-up" style="animation-delay: 0.7s;">
-                    <h5 class="section-title"><i class="fas fa-user text-primary opacity-75"></i> Ваші контакти</h5>
-                    <div class="mb-3"><input name="name" class="input-modern" required placeholder="Ім'я"></div>
-                    <div><input name="phone" type="tel" class="input-modern" required placeholder="+380..."></div>
-                </div>
+                {contacts}
                 
                 {delivery_html}
                 
@@ -341,13 +433,13 @@ async def public_booking_widget(business_id: int, db: AsyncSession = Depends(get
         const serviceInput = document.querySelector('select[name="service"]');
         const masterInput = document.querySelector('select[name="master_id"]');
         const retailBooking = {'true' if biz.type == 'retail' else 'false'};
+        const demoBooking = {'true' if demo else 'false'};
         let slotsRequest;
         const daysOfWeek = ['Нд', 'Пн', 'Вв', 'Ср', 'Чт', 'Пт', 'Сб'];
         const today = new Date();
 
         function generateDates() {{
-            let isRetail = {'true' if biz.type == 'retail' else 'false'}; 
-            let startOffset = isRetail ? 1 : 0; // Для товарки мінімум завтрашній день
+            const startOffset = retailBooking ? 1 : 0;
             for (let i = startOffset; i < 30 + startOffset; i++) {{
                 let d = new Date();
                 d.setDate(today.getDate() + i);
@@ -358,17 +450,24 @@ async def public_booking_widget(business_id: int, db: AsyncSession = Depends(get
                 let yearNum = d.getFullYear();
                 let dateString = `${{yearNum}}-${{monthNum}}-${{String(dayNum).padStart(2, '0')}}`;
                 
-                let card = document.createElement('div');
+                const card = document.createElement('button');
+                card.type = 'button';
                 card.className = 'date-card';
+                card.setAttribute('aria-pressed', 'false');
                 card.innerHTML = `<div class="day-name">${{dayName}}</div><div class="day-num">${{dayNum}}</div>`;
                 card.onclick = () => selectDate(card, dateString);
                 dateCardsContainer.appendChild(card);
+                if (demoBooking && i === 1) selectDate(card, dateString);
             }}
         }}
 
         function selectDate(element, dateStr) {{
-            document.querySelectorAll('.date-card').forEach(el => el.classList.remove('active')); 
+            document.querySelectorAll('.date-card.active').forEach(el => {{
+                el.classList.remove('active');
+                el.setAttribute('aria-pressed', 'false');
+            }});
             element.classList.add('active');
+            element.setAttribute('aria-pressed', 'true');
             selectedDateInput.value = dateStr;
             generateTimes();
         }}
@@ -430,7 +529,7 @@ async def public_booking_widget(business_id: int, db: AsyncSession = Depends(get
             if (masterInput.value) query.set('master_id', masterInput.value);
             renderTimes([], 'Перевіряємо вільний час…');
             try {{
-                const response = await fetch(`/widget/{business_id}/slots?${{query}}`, {{ signal: request.signal }});
+                const response = await fetch(`{slots_url}?${{query}}`, {{ signal: request.signal }});
                 if (!response.ok) throw new Error('Availability request failed');
                 const {{ times }} = await response.json();
                 if (!request.signal.aborted) renderTimes(times, times.length ? '' : 'На цей день вільного часу немає. Оберіть іншу дату.');
@@ -469,13 +568,14 @@ async def public_booking_widget(business_id: int, db: AsyncSession = Depends(get
         }});
 
         const urlParams = new URLSearchParams(window.location.search);
-            if(urlParams.get('msg') === 'success') showToast('✅ Ваш запис успішно створено! Чекаємо на вас.');
+            if(!demoBooking && urlParams.get('msg') === 'success') showToast('✅ Ваш запис успішно створено! Чекаємо на вас.');
             if(urlParams.get('msg') === 'taken') showToast('⚠️ На жаль, цей час вже зайнятий. Оберіть інший.', true); 
         if(urlParams.get('msg') === 'past_time') showToast('⚠️ Цей час вже минув. Оберіть інший.', true); 
         if(urlParams.get('msg') === 'blocked') showToast('⛔ Вибачте, бронювання для вашого номера тимчасово недоступне.', true); 
         </script>
     </body></html>"""
-    return HTMLResponse(content=html_content)
+    headers = {"X-Robots-Tag": "noindex"} if demo else None
+    return HTMLResponse(content=protect_forms(html_content), headers=headers)
 
 
 @router.get("/{business_id}/slots")

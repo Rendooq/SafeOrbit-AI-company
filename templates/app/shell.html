@@ -22,6 +22,7 @@
   <script src="/static/saas/workspace.js?v=account1" defer></script>
   <script src="/static/locales/catalog.js?v=complete-locales1" defer></script>
   <script src="/static/locales/account.js?v=demo-upgrade" defer></script>
+  {% if is_demo %}<script src="/static/locales/widget.js?v=demo-booking" defer></script>{% endif %}
   <script src="/static/i18n.js?v=complete-locales1" defer></script>
   <link rel="stylesheet" href="/static/v2/account-shell.css?v=demo-upgrade">
   <link rel="stylesheet" href="/static/v2/theme.css?v=mobile-contrast-1">
@@ -58,6 +59,7 @@
           <p>Створіть акаунт без оплати. Демо-дані до нього не переносяться.</p>
         </div>
         <div class="demo-upgrade-actions">
+          <a href="/widget/demo">Спробувати запис як клієнт</a>
           <a class="demo-upgrade-primary" href="/register?industry=barbershop">Створити акаунт</a>
           <a href="/taryfy#plan-plan1">Переглянути тарифи</a>
         </div>

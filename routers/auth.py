@@ -26,7 +26,7 @@ from database import get_db
 from models import ActivationDocument, Business, CreemPayment, GlobalPaymentSettings, User
 from models_platform import CreemTermsAcceptance
 from utils.security import hash_password, verify_password
-from services.demo_workspace import DEMO_SESSION_KEY, demo_workspaces
+from services.demo_workspace import DEMO_BOOKING_DAY, DEMO_BOOKING_PATH, DEMO_SESSION_KEY, demo_workspaces
 from services import creem, marketing_funnel, phone_auth, workspace_tools
 from services.creem_billing import accepted_offer, record_paid_checkout
 from services.workspace_catalog import INDUSTRIES, MODULES, PLAN_NAMES, allowed_modules, industry_plan
@@ -719,7 +719,7 @@ demo_limiter = AttemptLimiter(limit=6)
 
 
 @router.get("/login-demo")
-async def login_demo(request: Request, db: AsyncSession = Depends(get_db)):
+async def login_demo(request: Request, db: AsyncSession = Depends(get_db), view: str = ""):
     existing = request.session.get(DEMO_SESSION_KEY)
     remote = request.client.host if request.client else "unknown"
     if not existing and not demo_limiter.allow(remote):
@@ -727,14 +727,17 @@ async def login_demo(request: Request, db: AsyncSession = Depends(get_db)):
     key = await demo_workspaces.start(existing)
     campaign = campaign_attribution(request)
     visit = request.session.get(marketing_funnel.VISIT_SESSION_KEY)
+    booked_day = request.session.get(DEMO_BOOKING_DAY) if key == existing else None
     request.session.clear()
     request.session[DEMO_SESSION_KEY] = key
     if campaign:
         request.session[CAMPAIGN_SESSION_KEY] = campaign
+    if booked_day:
+        request.session[DEMO_BOOKING_DAY] = booked_day
     if visit:
         await marketing_funnel.record_demo_open(visit, db)
         request.session[marketing_funnel.VISIT_SESSION_KEY] = visit
-    return RedirectResponse("/admin", status_code=303)
+    return RedirectResponse(DEMO_BOOKING_PATH if view == "booking" else "/admin", status_code=303)
 
 
 @router.post("/login")

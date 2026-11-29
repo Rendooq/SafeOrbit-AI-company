@@ -27,6 +27,7 @@ from database import get_db
 from dependencies import get_current_user
 from models import Base, ApiKey, Appointment, Business, Customer, IdempotencyKey, Master, User
 from routers.api_v1 import router, WEBHOOK_SIGNING_SECRET
+from services.marketplace import now
 from utils.security import hash_password, verify_password
 
 
@@ -329,9 +330,34 @@ def test_application_startup_shutdown_and_public_pages():
                         assert (await demo_client.get("/superadmin")).status_code == 403
                         assert (await demo_client.post("/admin/send-sms", headers={"X-CSRF-Token": csrf})).status_code == 403
                         assert "SH-001" in (await demo_client.get("/admin/reports")).text
+                        booking = await demo_client.get("/login-demo?view=booking")
+                        assert booking.status_code == 200 and booking.url.path == "/widget/demo"
+                        assert 'action="/widget/demo/book"' in booking.text
+                        assert 'name="phone"' not in booking.text
+                        assert booking.headers["x-robots-tag"] == "noindex"
+                        assert booking.headers["cache-control"] == "private, no-store"
+                        day = (now().date() + timedelta(days=1)).isoformat()
+                        params = {"day": day, "service": "Стрижка", "master_id": "1"}
+                        slots = await demo_client.get("/widget/demo/slots", params=params)
+                        assert slots.status_code == 200
+                        chosen = slots.json()["times"][0]
+                        form = {"date": day, "time": chosen, "service": "Стрижка", "master_id": "1"}
+                        assert (await other.get("/widget/demo/slots", params=params)).status_code == 410
+                        assert (await demo_client.post("/widget/demo/book", data=form)).status_code == 403
+                        with patch("routers.widget.send_new_appointment_notifications", new_callable=AsyncMock) as notify:
+                            saved = await demo_client.post("/widget/demo/book", data={**form, "csrf_token": csrf})
+                            notify.assert_not_awaited()
+                        assert saved.status_code == 200 and "Демозапис створено." in saved.text
+                        assert f'href="/admin?day={day}#day-agenda"' in saved.text
+                        assert "Гість демо" in (await demo_client.get(f"/admin?day={day}")).text
+                        assert chosen not in (await demo_client.get("/widget/demo/slots", params=params)).json()["times"]
+                        duplicate = await demo_client.post("/widget/demo/book", data={**form, "csrf_token": csrf},
+                                                           follow_redirects=False)
+                        assert duplicate.headers["location"] == "/widget/demo?msg=taken"
                         export = await demo_client.get("/admin/reports/export?start=2020-01-01&end=2020-02-01")
                         assert export.status_code == 200 and export.headers["content-type"].startswith("text/csv")
                         assert (await other.get("/login-demo")).status_code == 200
+                        assert chosen in (await other.get("/widget/demo/slots", params=params)).json()["times"]
                         assert "Demo isolated edit" not in (await other.get("/admin/klienci")).text
                         async with sessions() as db:
                             assert await db.scalar(select(User).where(User.username == "Demo Owner")) is None

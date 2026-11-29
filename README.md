@@ -1,31 +1,15 @@
-# SafeOrbit
+# SafeOrbit CRM
 
-## Current redesign
+SafeOrbit допомагає салонам краси, барбершопам і студіям приймати онлайн-записи та вести розклад команди. Клієнт обирає послугу, майстра й доступний час за посиланням. Команда бачить візит у спільному календарі, переглядає історію клієнтів і вивантажує звіти про виручку в CSV.
 
-### Readable light and black themes
-
-The header's moon/sun button toggles **Чорна тема / Світла тема** on the home,
-login, registration and workspace. It saves `safeorbit-theme` in localStorage,
-restores before the first paint and synchronizes other tabs on the same origin.
-`static/v2/theme.css` is the final semantic override for old light-text rules:
-tabs, buttons, tables, labels, fields, statuses, dialogs and charts.
-
-The local app on **8001 was restarted** to load this update. A different running
-process on 8000 may still have earlier Python code; use 8001 or restart your
-normal server before expecting a newly added header switch.
-
-Open **http://127.0.0.1:8001/** for the radical charcoal/orange redesign.
-The old listener on 8000 could not be stopped because Windows denied access.
-The new local `main:app` instance uses the existing DB; startup schedulers are
-disabled there to avoid duplicating the original server's background jobs.
-See `REDESIGN.md` for the verified runtime state and normal single-server startup.
-
-FastAPI CRM application with multi-tenant API, appointments, integrations, and
-background notifications.
+- [Можливості CRM для салонів](https://safeorbit.com.pl/crm-dlia-saloniv?utm_source=referral&utm_medium=github&utm_campaign=readme_intro)
+- [Відкрити безкоштовне демо](https://safeorbit.com.pl/login-demo)
+- [Переглянути тарифи](https://safeorbit.com.pl/taryfy)
+- [Завантажити безкоштовний журнал записів в Excel](https://safeorbit.com.pl/shablon-zhurnalu-zapysiv)
 
 ## Local development (PowerShell)
 
-Run from `G:\SafeOrbit`:
+Run from the repository root:
 
 ```powershell
 python -m venv .venv
@@ -58,8 +42,8 @@ recomposed dashboard. Business/data contracts remain unchanged.
 - Expensive password hashing runs in a threadpool instead of blocking the event
   loop. Registration uploads have bounded size and validated PDF/PNG/JPEG
   signatures; client filenames are not used as filesystem paths.
-- Registration still requires the existing receipt, signed NDA, and signed
-  contract; plan availability/discounts and payment details come from settings.
+- Users can create an account before paying. The selected plan determines
+  whether checkout uses the online terms or the signed agreement flow.
 - Six additive SQL indexes are applied on startup (`checkfirst=True`). Large
   production PostgreSQL installations should create equivalent indexes
   concurrently during a maintenance window instead of startup.
@@ -91,7 +75,7 @@ not network latency, production capacity, or a substitute for load testing.
 
 The existing `.env` is read from the project directory, not the terminal's
 current directory. When `DATABASE_URL` is absent, `local.db` is created in the
-project directory. `/` and `/login` both serve the login page.
+project directory. `/` serves the public home page, and `/login` opens the sign-in form.
 
 Do not commit `.env`, database files, uploads, or session secrets.
 

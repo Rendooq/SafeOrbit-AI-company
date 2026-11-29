@@ -1,0 +1,51 @@
+{% extends "platform/base.html" %}
+{% set name = "CRM для інтернет-магазину" %}
+{% set description = "Звіряйте післяплату за ТТН, перевіряйте товарні фіди й відстежуйте, чи працює оформлення замовлення." %}
+{% block title %}{{ name }} | SafeOrbit{% endblock %}
+{% block meta %}
+  <meta name="description" content="{{ description }}">
+  <link rel="canonical" href="{{ canonical }}">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="uk_UA">
+  <meta property="og:url" content="{{ canonical }}">
+  <meta property="og:title" content="{{ name }} | SafeOrbit">
+  <meta property="og:description" content="{{ description }}">
+  <meta property="og:image" content="{{ image }}">
+  <meta name="twitter:card" content="summary_large_image">
+{% endblock %}
+{% block locale_assets %}<script defer src="/static/locales/cod-guide.js?v=report"></script><script defer src="/static/locales/retail.js"></script>{% endblock %}
+{% block layout %}book-frame{% endblock %}
+{% block links %}<a href="/zvirka-pisliaplaty">Звірка післяплати</a><a href="/taryfy#plan-commerce">Тарифи</a>{% endblock %}
+{% block content %}
+  <header class="page-intro">
+    <h1>{{ name }}</h1>
+    <p>{{ description }}</p>
+    <div class="record-actions">
+      <a class="platform-button" href="/zvirka-pisliaplaty">Відкрити приклад звірки</a>
+      <a href="/taryfy#plan-commerce">Переглянути тариф Commerce</a>
+    </div>
+  </header>
+  <div class="records">
+    <section class="platform-panel">
+      <h2>Звірка післяплати</h2>
+      <p>Зіставте відправлення з виплатами за номером ТТН. Звіт покаже розбіжності в сумах, відсутні виплати й повторювані номери.</p>
+      <a href="/zvirka-pisliaplaty#cod-example">Приклад із двома CSV</a>
+    </section>
+    <section class="platform-panel">
+      <h2>Перевірка товарного фіда</h2>
+      <p>Перевірте XML-фід для Google Shopping. Звіт покаже проблемні позиції. Якщо маєте довідник цін і залишків, збережіть виправлену копію фіда.</p>
+    </section>
+    <section class="platform-panel">
+      <h2>Моніторинг покупки</h2>
+      <p>Налаштуйте перевірку кошика й форми доставки на своєму сайті. Сценарій зупиняється перед відправленням замовлення.</p>
+    </section>
+    <section class="platform-panel">
+      <h2>Відкрийте кабінет магазину</h2>
+      <p>Реєстрація без оплати. Доступ до модулів Commerce відкривається після активації підписки.</p>
+      <div class="record-actions">
+        <a class="platform-button" href="/register?industry=retail">Створити акаунт</a>
+        <a href="/taryfy#plan-commerce">Переглянути тариф Commerce</a>
+      </div>
+    </section>
+  </div>
+{% endblock %}

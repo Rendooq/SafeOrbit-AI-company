@@ -41,6 +41,7 @@ BOOKING_TEMPLATE_PAGE = "/shablon-zhurnalu-zapysiv"
 SCHEDULE_AUDIT_PAGE = "/rozbir-rozkladu"
 SLOT_RECOVERY_PAGE = "/yak-zapovnyty-vilni-vikna-u-saloni"
 COD_GUIDE_PAGE = "/zvirka-pisliaplaty"
+RETAIL_PAGE = "/crm-dlia-internet-mahazynu"
 CAMPAIGN_KEYS = ("utm_source", "utm_medium", "utm_campaign")
 CAMPAIGN_SESSION_KEY = "marketing_campaign"
 
@@ -454,7 +455,7 @@ async def salon_landing(request: Request = None, db: AsyncSession = Depends(get_
 
 @router.get("/demo-zapys", include_in_schema=False)
 async def booking_demo_video_link():
-    return RedirectResponse(f"{SALON_PAGE}?utm_source=referral&utm_medium=video&utm_campaign=booking_widget_film",
+    return RedirectResponse(f"{BOOKING_VIDEO_PAGE}?utm_source=referral&utm_medium=video&utm_campaign=booking_widget_film",
                             status_code=307)
 
 
@@ -561,6 +562,16 @@ async def public_cod_guide(request: Request, db: AsyncSession = Depends(get_db))
     ))
 
 
+@router.get(RETAIL_PAGE, response_class=HTMLResponse)
+async def retail_landing(request: Request, db: AsyncSession = Depends(get_db)):
+    await marketing_funnel.capture_visit(request, db)
+    campaign_attribution(request)
+    return HTMLResponse(render_template(
+        "platform/retail.html", canonical=PUBLIC_SITE + RETAIL_PAGE,
+        image=f"{PUBLIC_SITE}/static/templates/zvirka-pisliaplaty-preview.jpg",
+    ))
+
+
 @router.get("/sitemap.xml")
 async def sitemap_xml():
     return Response(
@@ -574,7 +585,8 @@ async def sitemap_xml():
         f'<url><loc>{PUBLIC_SITE}{BOOKING_TEMPLATE_PAGE}</loc></url>'
         f'<url><loc>{PUBLIC_SITE}{SCHEDULE_AUDIT_PAGE}</loc></url>'
         f'<url><loc>{PUBLIC_SITE}{SLOT_RECOVERY_PAGE}</loc></url>'
-        f'<url><loc>{PUBLIC_SITE}{COD_GUIDE_PAGE}</loc></url></urlset>',
+        f'<url><loc>{PUBLIC_SITE}{COD_GUIDE_PAGE}</loc></url>'
+        f'<url><loc>{PUBLIC_SITE}{RETAIL_PAGE}</loc></url></urlset>',
         media_type="application/xml",
     )
 

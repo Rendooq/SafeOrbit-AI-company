@@ -13,7 +13,7 @@
   <meta property="og:image:alt" content="Приклад звірки післяплати. Очікували 2 250 грн, отримали 1 950 грн, різниця 300 грн.">
   <meta name="twitter:card" content="summary_large_image">
 {% endblock %}
-{% block locale_assets %}<script defer src="/static/locales/cod-guide.js?v=report"></script>{% endblock %}
+{% block locale_assets %}<script defer src="/static/locales/cod-guide.js?v=report"></script><script defer src="/static/locales/retail.js"></script>{% endblock %}
 {% block layout %}narrow-frame{% endblock %}
 {% block links %}<a href="/taryfy#plan-commerce">Тариф Commerce</a>{% endblock %}
 {% block content %}
@@ -66,7 +66,10 @@
     <section class="platform-panel">
       <h2>Знайдіть суми, які потребують перевірки</h2>
       <p>Модуль звірки в SafeOrbit Commerce зіставляє ТТН у двох таблицях. Звіт окремо виділяє розбіжності, відсутні виплати та повторювані номери.</p>
-      <a class="platform-button" href="/taryfy#plan-commerce">Переглянути тариф Commerce</a>
+      <div class="record-actions">
+        <a class="platform-button" href="/crm-dlia-internet-mahazynu">Можливості для інтернет-магазину</a>
+        <a href="/taryfy#plan-commerce">Переглянути тариф Commerce</a>
+      </div>
     </section>
   </div>
 </article>

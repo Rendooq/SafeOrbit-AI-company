@@ -121,7 +121,7 @@
       </div>
       <div class="industry-guide-grid">
         {% for key, industry, items in industries %}
-        <a class="industry-guide-item" href="/register?industry={{ key }}">
+        <a class="industry-guide-item" href="{% if key == 'retail' %}/crm-dlia-internet-mahazynu{% else %}/register?industry={{ key }}{% endif %}">
           <h3>{{ industry.label }}</h3>
           <p>{% if key == 'other' %}Усі модулі, власний порядок і оформлення{% else %}{% for item in items %}<span>{{ item }}</span>{% if not loop.last %} · {% endif %}{% endfor %}{% endif %}</p>
           {% if industry.plan in plans %}<strong>€{{ '%.2f'|format(plans[industry.plan][1][1] / 100) }} / міс</strong>{% endif %}

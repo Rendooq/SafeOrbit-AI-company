@@ -72,6 +72,37 @@ def test_funnel_groups_registered_visits_and_counts_only_confirmed_monthly_payme
     assert caplog.messages.count("Campaign demo opened: source=linkedin campaign=slot_recovery") == 1
 
 
+def test_retail_marketing_links_preserve_campaign_and_preselect_industry():
+    async def scenario():
+        async with test_app() as (visitor, _, sessions):
+            for path in ("/", "/taryfy", auth.COD_GUIDE_PAGE):
+                response = await visitor.get(path)
+                assert response.status_code == 200
+                assert f'href="{auth.RETAIL_PAGE}"' in response.text
+
+            campaign = "?utm_source=referral&utm_medium=article&utm_campaign=retail_launch"
+            landing = await visitor.get(auth.RETAIL_PAGE + campaign)
+            assert landing.status_code == 200
+            assert f'rel="canonical" href="{auth.PUBLIC_SITE}{auth.RETAIL_PAGE}"' in landing.text
+            assert f'href="{auth.COD_GUIDE_PAGE}"' in landing.text
+            assert 'href="/taryfy#plan-commerce"' in landing.text
+            assert 'href="/register?industry=retail"' in landing.text
+            signup = await visitor.get("/register?industry=retail")
+            assert 'value="retail" data-plan="commerce" selected' in signup.text
+            assert 'name="utm_campaign" value="retail_launch"' in signup.text
+            async with sessions() as db:
+                rows, _ = await marketing_funnel.report(db, 30)
+                assert list(rows[0])[:3] == ["referral", "retail_launch", 1]
+
+            sitemap = await visitor.get("/sitemap.xml")
+            assert f"<loc>{auth.PUBLIC_SITE}{auth.RETAIL_PAGE}</loc>" in sitemap.text
+            redirect = await visitor.get("/demo-zapys", follow_redirects=False)
+            assert redirect.status_code == 307
+            assert redirect.headers["location"].startswith(auth.BOOKING_VIDEO_PAGE + "?")
+
+    asyncio.run(scenario())
+
+
 def test_creem_check_is_private_and_reports_prices_without_exposing_product_ids():
     async def scenario():
         async with test_app() as (visitor, _, sessions):

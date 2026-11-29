@@ -103,6 +103,27 @@ def test_retail_marketing_links_preserve_campaign_and_preselect_industry():
     asyncio.run(scenario())
 
 
+def test_salon_directory_links_are_attributed_to_their_campaigns():
+    async def scenario():
+        async with test_app() as (visitor, second_visitor, sessions):
+            curlship = await visitor.get(auth.SALON_PAGE + "?ref=curlship&lang=uk", follow_redirects=False)
+            assert curlship.status_code == 302
+            target = auth.SALON_PAGE + "?lang=uk&utm_source=referral&utm_medium=directory&utm_campaign=curlship_salon"
+            assert curlship.headers["location"] == target
+            assert (await visitor.get(target)).status_code == 200
+            register = await visitor.get("/register")
+            assert 'name="utm_campaign" value="curlship_salon"' in register.text
+            mikrolista = auth.SALON_PAGE + "?lang=pl&utm_source=mikrolista&utm_medium=referral&utm_campaign=salon_pl"
+            assert (await second_visitor.get(mikrolista)).status_code == 200
+            async with sessions() as db:
+                rows, _ = await marketing_funnel.report(db, 30)
+                assert {tuple(row[:3]) for row in rows} == {
+                    ("referral", "curlship_salon", 1), ("mikrolista", "salon_pl", 1),
+                }
+
+    asyncio.run(scenario())
+
+
 def test_print_guide_reports_the_missing_bleed_in_the_downloaded_sample():
     async def scenario():
         async with test_app() as (visitor, _, _):

@@ -457,6 +457,13 @@ async def public_home(request: Request = None, db: AsyncSession = Depends(get_db
 
 @router.get(SALON_PAGE, response_class=HTMLResponse)
 async def salon_landing(request: Request = None, db: AsyncSession = Depends(get_db)):
+    if request is not None:
+        query = request.query_params
+        if query.get("ref") == "curlship" and not query.get("utm_source"):
+            params = [(key, value) for key, value in query.multi_items()
+                      if key != "ref" and key not in CAMPAIGN_KEYS]
+            params.extend([("utm_source", "referral"), ("utm_medium", "directory"), ("utm_campaign", "curlship_salon")])
+            return RedirectResponse(f"{SALON_PAGE}?{urlencode(params)}", status_code=302)
     await marketing_funnel.capture_visit(request, db)
     campaign_attribution(request)
     return HTMLResponse(render_template(

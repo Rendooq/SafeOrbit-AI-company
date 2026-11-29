@@ -19,7 +19,7 @@ LANDINGS = {
 SOURCES = {
     "linkedin", "facebook", "instagram", "spilno", "osyo", "product-radar", "product_radar",
     "g2", "capterra", "getapp", "software-advice", "telegram", "email", "referral",
-    "partner", "youtube", "reddit",
+    "partner", "youtube", "reddit", "mikrolista",
 }
 VISIT_SESSION_KEY = "campaign_visit"
 _TAG = re.compile(r"[a-z0-9][a-z0-9_-]{0,47}")

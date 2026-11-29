@@ -1,0 +1,37 @@
+{% extends "platform/base.html" %}
+{% set page_title = "Безкоштовні інструменти для малого бізнесу" %}
+{% set description = "Калькулятори, шаблони й приклади для салонів, магазинів і друкарень. Відкрийте потрібний інструмент без акаунта." %}
+{% block title %}{{ page_title }} | SafeOrbit{% endblock %}
+{% block meta %}
+  <meta name="description" content="{{ description }}">
+  <link rel="canonical" href="{{ canonical }}">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="{{ page_title }} | SafeOrbit">
+  <meta property="og:description" content="{{ description }}">
+  <meta property="og:url" content="{{ canonical }}">
+{% endblock %}
+{% block locale_assets %}<script defer src="/static/locales/business-tools.js"></script>{% endblock %}
+{% block links %}<a href="/video-onlain-zapys">Демо онлайн-запису</a><a href="/taryfy">Тарифи</a>{% endblock %}
+{% block content %}
+  <header class="page-intro">
+    <h1>{{ page_title }}</h1>
+    <p>{{ description }}</p>
+  </header>
+  <div class="records">
+    {% for title, more, tools in groups %}
+      <section class="platform-panel" aria-labelledby="tools-{{ loop.index }}">
+        <h2 id="tools-{{ loop.index }}">{{ title }}</h2>
+        <div class="module-grid">
+          {% for url, name, use in tools %}
+            <a href="{{ url }}" class="module-tile">
+              <h3>{{ name }}</h3>
+              <p>{{ use }}</p>
+              <span class="tile-arrow" aria-hidden="true">↗</span>
+            </a>
+          {% endfor %}
+        </div>
+        <p class="record-actions"><a href="{{ more }}">Можливості SafeOrbit для цієї сфери ↗</a></p>
+      </section>
+    {% endfor %}
+  </div>
+{% endblock %}

@@ -435,7 +435,6 @@ async def render_booking_widget(business_id: int, db: AsyncSession, *, demo: boo
         const retailBooking = {'true' if biz.type == 'retail' else 'false'};
         const demoBooking = {'true' if demo else 'false'};
         let slotsRequest;
-        const daysOfWeek = ['Нд', 'Пн', 'Вв', 'Ср', 'Чт', 'Пт', 'Сб'];
         const today = new Date();
 
         function generateDates() {{
@@ -444,7 +443,6 @@ async def render_booking_widget(business_id: int, db: AsyncSession, *, demo: boo
                 let d = new Date();
                 d.setDate(today.getDate() + i);
                 
-                let dayName = i === 0 ? 'Сьог' : (i === 1 ? 'Зав' : daysOfWeek[d.getDay()]);
                 let dayNum = d.getDate();
                 let monthNum = String(d.getMonth() + 1).padStart(2, '0'); 
                 let yearNum = d.getFullYear();
@@ -453,11 +451,28 @@ async def render_booking_widget(business_id: int, db: AsyncSession, *, demo: boo
                 const card = document.createElement('button');
                 card.type = 'button';
                 card.className = 'date-card';
+                card.dataset.bookingDay = String(i);
+                card.dataset.bookingDate = dateString;
+                card.setAttribute('data-i18n-ignore', '');
                 card.setAttribute('aria-pressed', 'false');
-                card.innerHTML = `<div class="day-name">${{dayName}}</div><div class="day-num">${{dayNum}}</div>`;
+                card.innerHTML = `<span class="day-name"></span><span class="day-num">${{dayNum}}</span>`;
                 card.onclick = () => selectDate(card, dateString);
                 dateCardsContainer.appendChild(card);
                 if (demoBooking && i === 1) selectDate(card, dateString);
+            }}
+            updateDateLabels();
+        }}
+
+        function updateDateLabels() {{
+            const locale = document.documentElement.lang;
+            const relative = new Intl.RelativeTimeFormat(locale, {{ numeric: 'auto' }});
+            const weekday = new Intl.DateTimeFormat(locale, {{ weekday: 'short' }});
+            const fullDate = new Intl.DateTimeFormat(locale, {{ dateStyle: 'full' }});
+            for (const card of dateCardsContainer.children) {{
+                const offset = Number(card.dataset.bookingDay);
+                const date = new Date(`${{card.dataset.bookingDate}}T12:00:00`);
+                card.querySelector('.day-name').textContent = offset < 2 ? relative.format(offset, 'day') : weekday.format(date);
+                card.setAttribute('aria-label', fullDate.format(date));
             }}
         }}
 
@@ -557,6 +572,7 @@ async def render_booking_widget(business_id: int, db: AsyncSession, *, demo: boo
             }}
 
         generateDates();
+        window.addEventListener('safeorbit:language-changed', updateDateLabels);
         serviceInput.addEventListener('change', generateTimes);
         masterInput.addEventListener('change', generateTimes);
 

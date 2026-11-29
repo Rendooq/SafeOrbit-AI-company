@@ -6,6 +6,7 @@ from functools import lru_cache
 from io import BytesIO
 from uuid import uuid4
 from urllib.parse import urlencode, urlsplit
+from xml.sax.saxutils import escape as xml_escape
 from datetime import datetime, timedelta
 from typing import Annotated, Optional
 import logging
@@ -40,6 +41,18 @@ PUBLIC_SUPPORT_EMAIL = "Founde@safeorbit.com.pl"
 LEGACY_PUBLIC_HOST = "safeorbit-crm.onrender.com"
 SALON_PAGE = "/crm-dlia-saloniv"
 BOOKING_VIDEO_PAGE = "/video-onlain-zapys"
+BOOKING_VIDEO_DURATION = 21
+BOOKING_VIDEO_METADATA = {
+    "@context": "https://schema.org",
+    "@type": "VideoObject",
+    "name": "Як клієнт записується онлайн у SafeOrbit",
+    "description": "За 21 секунду покажемо, як клієнт обирає час, а підтверджений візит з’являється в календарі майстра.",
+    "thumbnailUrl": f"{PUBLIC_SITE}/static/v2/booking-demo-poster.jpg",
+    "uploadDate": "2026-11-27T18:48:03+01:00",
+    "duration": f"PT{BOOKING_VIDEO_DURATION}S",
+    "contentUrl": f"{PUBLIC_SITE}/static/v2/booking-demo.mp4",
+    "inLanguage": "uk",
+}
 PRICING_PAGE = "/taryfy"
 BOOKING_TEMPLATE_PAGE = "/shablon-zhurnalu-zapysiv"
 SCHEDULE_AUDIT_PAGE = "/rozbir-rozkladu"
@@ -477,19 +490,8 @@ async def booking_demo_video_link():
 async def booking_video_page(request: Request, db: AsyncSession = Depends(get_db)):
     await marketing_funnel.capture_visit(request, db)
     campaign_attribution(request)
-    video = {
-        "@context": "https://schema.org",
-        "@type": "VideoObject",
-        "name": "Як клієнт записується онлайн у SafeOrbit",
-        "description": "За 21 секунду покажемо, як клієнт обирає час, а підтверджений візит з’являється в календарі майстра.",
-        "thumbnailUrl": f"{PUBLIC_SITE}/static/v2/booking-demo-poster.jpg",
-        "uploadDate": "2026-11-27T18:48:03+01:00",
-        "duration": "PT21S",
-        "contentUrl": f"{PUBLIC_SITE}/static/v2/booking-demo.mp4",
-        "inLanguage": "uk",
-    }
     return HTMLResponse(render_template(
-        "platform/booking-video.html", canonical=PUBLIC_SITE + BOOKING_VIDEO_PAGE, video=video,
+        "platform/booking-video.html", canonical=PUBLIC_SITE + BOOKING_VIDEO_PAGE, video=BOOKING_VIDEO_METADATA,
     ))
 
 
@@ -680,23 +682,32 @@ async def generate_booking_qr(request: Request, booking_url: str = Form("")):
 
 @router.get("/sitemap.xml")
 async def sitemap_xml():
+    video = BOOKING_VIDEO_METADATA
     return Response(
         f'<?xml version="1.0" encoding="UTF-8"?>\n'
-        f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+        f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
+        f'xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">'
         f'<url><loc>{PUBLIC_SITE}/</loc></url>'
-        f'<url><loc>{PUBLIC_SITE}{SALON_PAGE}</loc></url>'
-        f'<url><loc>{PUBLIC_SITE}{BOOKING_VIDEO_PAGE}</loc></url>'
+        f'<url><loc>{PUBLIC_SITE}{SALON_PAGE}</loc><lastmod>2026-11-29</lastmod></url>'
+        f'<url><loc>{PUBLIC_SITE}{BOOKING_VIDEO_PAGE}</loc><lastmod>2026-11-29</lastmod><video:video>'
+        f'<video:thumbnail_loc>{xml_escape(video["thumbnailUrl"])}</video:thumbnail_loc>'
+        f'<video:title>{xml_escape(video["name"])}</video:title>'
+        f'<video:description>{xml_escape(video["description"])}</video:description>'
+        f'<video:content_loc>{xml_escape(video["contentUrl"])}</video:content_loc>'
+        f'<video:duration>{BOOKING_VIDEO_DURATION}</video:duration>'
+        f'<video:publication_date>{video["uploadDate"]}</video:publication_date>'
+        f'</video:video></url>'
         f'<url><loc>{PUBLIC_SITE}{PRICING_PAGE}</loc></url>'
         f'<url><loc>{PUBLIC_SITE}/maistry</loc></url>'
         f'<url><loc>{PUBLIC_SITE}{BOOKING_TEMPLATE_PAGE}</loc></url>'
-        f'<url><loc>{PUBLIC_SITE}{SCHEDULE_AUDIT_PAGE}</loc></url>'
+        f'<url><loc>{PUBLIC_SITE}{SCHEDULE_AUDIT_PAGE}</loc><lastmod>2026-11-29</lastmod></url>'
         f'<url><loc>{PUBLIC_SITE}{SLOT_RECOVERY_PAGE}</loc></url>'
         f'<url><loc>{PUBLIC_SITE}{COD_GUIDE_PAGE}</loc></url>'
         f'<url><loc>{PUBLIC_SITE}{RETAIL_PAGE}</loc></url>'
         f'<url><loc>{PUBLIC_SITE}{PRODUCT_FEED_PAGE}</loc></url>'
         f'<url><loc>{PUBLIC_SITE}{PRINT_GUIDE_PAGE}</loc></url>'
         f'<url><loc>{PUBLIC_SITE}{BOOKING_QR_PAGE}</loc></url>'
-        f'<url><loc>{PUBLIC_SITE}{SALON_COST_PAGE}</loc></url></urlset>',
+        f'<url><loc>{PUBLIC_SITE}{SALON_COST_PAGE}</loc><lastmod>2026-11-29</lastmod></url></urlset>',
         media_type="application/xml",
     )
 
@@ -706,7 +717,7 @@ async def salon_cost_page(request: Request, db: AsyncSession = Depends(get_db)):
     await marketing_funnel.capture_visit(request, db)
     campaign_attribution(request)
     return HTMLResponse(render_template(
-        "platform/salon-cost.html", canonical=PUBLIC_SITE + SALON_COST_PAGE,
+        "platform/salon-cost.html", canonical=PUBLIC_SITE + SALON_COST_PAGE, public_site=PUBLIC_SITE,
     ))
 
 

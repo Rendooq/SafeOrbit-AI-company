@@ -1002,10 +1002,22 @@
     function init() {
         injectStyles();
         if (!document.querySelector('[data-language-select]')) createSwitcher();
+        const entryUrl = document.documentElement.hasAttribute('data-entry-language')
+            ? new URL(window.location.href)
+            : null;
+        const requestedLanguage = entryUrl?.searchParams.get('lang');
+        const hasRequestedLanguage = Object.hasOwn(SUPPORTED, requestedLanguage);
         document.querySelectorAll('[data-language-select]').forEach(select => {
-            select.value = getStoredLanguage(); select.addEventListener('change', () => applyLanguage(select.value));
+            select.addEventListener('change', () => {
+                if (hasRequestedLanguage) {
+                    const currentUrl = new URL(window.location.href);
+                    currentUrl.searchParams.set('lang', select.value);
+                    history.replaceState(history.state, '', currentUrl);
+                }
+                applyLanguage(select.value);
+            });
         });
-        applyLanguage(getStoredLanguage());
+        applyLanguage(hasRequestedLanguage ? requestedLanguage : getStoredLanguage());
         startObserver();
     }
 

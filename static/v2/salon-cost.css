@@ -1,0 +1,32 @@
+.salon-cost-grid:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr);
+  align-items: start;
+  gap: 1rem;
+}
+
+.salon-cost-form {
+  display: grid;
+  gap: .8rem;
+}
+
+.salon-cost-form label input { display: block; width: 100%; margin-top: .25rem; }
+.salon-cost-form .fine { margin: -.35rem 0 0; }
+.salon-cost-grid .platform-panel { margin: 0; }
+.salon-cost-metrics { display: grid; gap: .65rem; margin: .5rem 0 1rem; }
+.salon-cost-metrics div {
+  background: var(--platform-bg);
+  border-radius: .5rem;
+  padding: .65rem .8rem;
+  overflow-wrap: anywhere;
+}
+.salon-cost-metrics dt { color: var(--platform-dim); font-size: .85rem; }
+.salon-cost-metrics dd { margin: .15rem 0 0; font-weight: 800; font-size: 1.25rem; }
+.salon-cost-metrics .salon-cost-total { border: 1px solid currentColor; }
+.salon-cost-results details { margin-top: 1rem; }
+.salon-cost-results details p { margin: .55rem 0; }
+.salon-cost-next { margin-top: 1rem; }
+
+@media (max-width: 720px) {
+  .salon-cost-grid:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
+}

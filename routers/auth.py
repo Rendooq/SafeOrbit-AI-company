@@ -52,6 +52,7 @@ PRODUCT_FEED_REFERENCE = "static/templates/pryklad-tsin-i-zalyshkiv.csv"
 PRINT_GUIDE_PAGE = "/perevirka-pdf-dlia-druku"
 PRINT_SAMPLE = "static/templates/pryklad-maketa-a6.pdf"
 BOOKING_QR_PAGE = "/qr-dlia-onlain-zapysu"
+SALON_COST_PAGE = "/kalkuliator-sobivartosti-posluhy"
 CAMPAIGN_SESSION_KEY = "marketing_campaign"
 
 
@@ -694,9 +695,19 @@ async def sitemap_xml():
         f'<url><loc>{PUBLIC_SITE}{RETAIL_PAGE}</loc></url>'
         f'<url><loc>{PUBLIC_SITE}{PRODUCT_FEED_PAGE}</loc></url>'
         f'<url><loc>{PUBLIC_SITE}{PRINT_GUIDE_PAGE}</loc></url>'
-        f'<url><loc>{PUBLIC_SITE}{BOOKING_QR_PAGE}</loc></url></urlset>',
+        f'<url><loc>{PUBLIC_SITE}{BOOKING_QR_PAGE}</loc></url>'
+        f'<url><loc>{PUBLIC_SITE}{SALON_COST_PAGE}</loc></url></urlset>',
         media_type="application/xml",
     )
+
+
+@router.get(SALON_COST_PAGE, response_class=HTMLResponse)
+async def salon_cost_page(request: Request, db: AsyncSession = Depends(get_db)):
+    await marketing_funnel.capture_visit(request, db)
+    campaign_attribution(request)
+    return HTMLResponse(render_template(
+        "platform/salon-cost.html", canonical=PUBLIC_SITE + SALON_COST_PAGE,
+    ))
 
 
 @router.get("/login", response_class=HTMLResponse)

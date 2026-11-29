@@ -1,0 +1,82 @@
+{% extends "platform/base.html" %}
+{% set page_title = "Калькулятор собівартості послуги для салону" %}
+{% set description = "Порахуйте, скільки залишається з одного візиту, скільки записів покриють витрати й яким буде результат за місяць." %}
+{% block title %}{{ page_title }} | SafeOrbit{% endblock %}
+{% block meta %}
+  <meta name="description" content="{{ description }}">
+  <link rel="canonical" href="{{ canonical }}">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="uk_UA">
+  <meta property="og:url" content="{{ canonical }}">
+  <meta property="og:title" content="{{ page_title }} | SafeOrbit">
+  <meta property="og:description" content="{{ description }}">
+{% endblock %}
+{% block surface %}salon-cost-page{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/v2/salon-cost.css">{% endblock %}
+{% block locale_assets %}
+  <script defer src="/static/locales/salon-cost.js"></script>
+  <script defer src="/static/v2/salon-cost.js"></script>
+{% endblock %}
+{% block links %}<a href="/crm-dlia-saloniv">CRM для салонів</a><a href="/taryfy#plan-plan1">Тарифи</a>{% endblock %}
+{% block content %}
+  <header class="page-intro">
+    <h1>{{ page_title }}</h1>
+    <p>{{ description }}</p>
+  </header>
+  <noscript><p>Для розрахунку ввімкніть JavaScript у браузері.</p></noscript>
+  <div class="salon-cost-grid" id="salon-cost-tool" hidden>
+    <section class="platform-panel" aria-labelledby="cost-input-title">
+      <h2 id="cost-input-title">Ціна, витрати та кількість візитів</h2>
+      <form id="salon-cost-form" class="salon-cost-form">
+        <label>Ціна послуги, грн
+          <input name="price" inputmode="decimal" type="number" required min="0" max="1000000" step="0.01">
+        </label>
+        <label>Матеріали та інші витрати на візит, грн
+          <input name="materials" inputmode="decimal" type="number" required min="0" max="1000000" step="0.01">
+        </label>
+        <label>Частка майстра від ціни, %
+          <input name="commission" inputmode="decimal" type="number" required min="0" max="100" step="0.01">
+        </label>
+        <label>Очікувані оплачені візити за місяць
+          <input name="visits" inputmode="numeric" type="number" required min="0" max="100000" step="1">
+        </label>
+        <label>Постійні витрати на цю послугу за місяць, грн
+          <input name="fixed" inputmode="decimal" type="number" required min="0" max="10000000" step="0.01" aria-describedby="salon-cost-fixed-note">
+        </label>
+        <p class="fine" id="salon-cost-fixed-note">Вкажіть лише частку оренди, реклами та інших витрат, яку відносите до цієї послуги.</p>
+        <div class="record-actions">
+          <button type="submit" class="platform-button">Розрахувати</button>
+          <button type="button" id="salon-cost-sample" class="platform-button secondary">Заповнити приклад</button>
+        </div>
+      </form>
+      <p class="fine">Розрахунок відбувається у браузері. Введені суми не надсилаються.</p>
+    </section>
+    <section class="platform-panel salon-cost-results" aria-labelledby="cost-result-title">
+      <h2 id="cost-result-title">Результат</h2>
+      <p id="salon-cost-empty">Введіть дані або заповніть приклад, щоб побачити розрахунок.</p>
+      <div id="salon-cost-summary" aria-live="polite" aria-atomic="true" hidden>
+        <dl class="salon-cost-metrics">
+          <div><dt>Змінні витрати на візит</dt><dd id="salon-cost-variable" translate="no"></dd></div>
+          <div><dt>Залишається з візиту до постійних витрат</dt><dd id="salon-cost-contribution" translate="no"></dd></div>
+          <div><dt>Візитів, щоб покрити витрати</dt><dd id="salon-cost-break-even" translate="no"></dd></div>
+          <div class="salon-cost-total"><dt>Результат за місяць</dt><dd id="salon-cost-month" translate="no"></dd></div>
+        </dl>
+        <p class="fine" id="salon-cost-unreachable" hidden>За цієї ціни один візит не дає внеску в покриття витрат.</p>
+      </div>
+      <details>
+        <summary>Як зроблено розрахунок</summary>
+        <p>Від ціни візиту віднімаємо матеріали та частку майстра. Залишок множимо на кількість оплачених візитів і віднімаємо постійні витрати. Для точки окупності ділимо постійні витрати на залишок з візиту й округлюємо вгору.</p>
+        <p>Результат враховує суми, які ви ввели. Додайте інші витрати, якщо вони стосуються цієї послуги.</p>
+      </details>
+    </section>
+  </div>
+  <section class="platform-panel salon-cost-next">
+    <h2>Перевірте, де в розкладі є місце для нових візитів</h2>
+    <p>Знайдіть вільні вікна потрібної тривалості або подивіться, як SafeOrbit веде записи й звіти в демо.</p>
+    <div class="record-actions">
+      <a class="platform-button" href="/rozbir-rozkladu">Розібрати розклад</a>
+      <a class="platform-button secondary" href="/login-demo">Відкрити демо CRM</a>
+      <a class="platform-button secondary" href="/taryfy#plan-plan1">Переглянути тарифи</a>
+    </div>
+  </section>
+{% endblock %}

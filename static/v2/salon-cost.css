@@ -25,7 +25,7 @@
 .salon-cost-metrics .salon-cost-total { border: 1px solid currentColor; }
 .salon-cost-results details { margin-top: 1rem; }
 .salon-cost-results details p { margin: .55rem 0; }
-.salon-cost-next { margin-top: 1rem; }
+.platform .salon-cost-next { margin-top: 1rem; }
 
 @media (max-width: 720px) {
   .salon-cost-grid:not([hidden]) { grid-template-columns: minmax(0, 1fr); }

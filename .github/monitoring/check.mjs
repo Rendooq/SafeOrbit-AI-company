@@ -11,6 +11,7 @@ let stage = "Browser startup";
 try {
   const context = await browser.newContext({
     ...devices["iPhone 13"],
+    userAgent: `${devices["iPhone 13"].userAgent} SafeOrbit QA Bot`,
     locale: "uk-UA",
     serviceWorkers: "block",
   });
@@ -107,6 +108,18 @@ try {
   await page.locator("#audit-data").waitFor({state: "visible"});
   assert.ok(Number(await page.locator("#audit-matches").textContent()) > 0);
   console.log("PASS Cancellation guide and waitlist example");
+
+  stage = "Salon cost calculator";
+  const calculator = "/kalkuliator-sobivartosti-posluhy";
+  await page.locator(`a[href="${calculator}"]`).click();
+  await page.waitForURL(site + calculator);
+  await page.locator("#salon-cost-sample").click();
+  assert.equal(await page.locator("#salon-cost-break-even").textContent(), "38");
+  assert.equal((await page.locator("#salon-cost-month").textContent()).replace(/\D/g, ""), "900000");
+  await page.locator('input[name="price"]').fill("100");
+  await page.locator("#salon-cost-unreachable").waitFor({ state: "visible" });
+  await page.locator('a[href="/login-demo"]').waitFor({ state: "visible" });
+  console.log("PASS Salon cost calculator and demo link");
 } catch (error) {
   console.error(`FAIL ${stage}`);
   if (page?.url().startsWith(site + "/")) {

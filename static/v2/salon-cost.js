@@ -3,6 +3,7 @@
   if (!tool) return;
 
   const form = document.getElementById("salon-cost-form");
+  const resultHeading = document.getElementById("cost-result-title");
   const summary = document.getElementById("salon-cost-summary");
   const empty = document.getElementById("salon-cost-empty");
   const unreachable = document.getElementById("salon-cost-unreachable");
@@ -44,6 +45,7 @@
   form.addEventListener("submit", event => {
     event.preventDefault();
     calculate();
+    if (!summary.hidden) resultHeading.focus();
   });
   form.addEventListener("input", () => {
     if (form.checkValidity() && !summary.hidden) {
@@ -58,6 +60,7 @@
       form.elements.namedItem(name).value = value;
     }
     calculate();
+    if (!summary.hidden) resultHeading.focus();
   });
   window.addEventListener("safeorbit:language-changed", () => {
     if (!summary.hidden) calculate();

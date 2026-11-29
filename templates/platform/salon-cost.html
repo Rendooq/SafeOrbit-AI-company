@@ -12,10 +12,10 @@
   <meta property="og:description" content="{{ description }}">
 {% endblock %}
 {% block surface %}salon-cost-page{% endblock %}
-{% block styles %}<link rel="stylesheet" href="/static/v2/salon-cost.css">{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/v2/salon-cost.css?v=2">{% endblock %}
 {% block locale_assets %}
   <script defer src="/static/locales/salon-cost.js"></script>
-  <script defer src="/static/v2/salon-cost.js"></script>
+  <script defer src="/static/v2/salon-cost.js?v=2"></script>
 {% endblock %}
 {% block links %}<a href="/crm-dlia-saloniv">CRM для салонів</a><a href="/taryfy#plan-plan1">Тарифи</a>{% endblock %}
 {% block content %}
@@ -52,7 +52,7 @@
       <p class="fine">Розрахунок відбувається у браузері. Введені суми не надсилаються.</p>
     </section>
     <section class="platform-panel salon-cost-results" aria-labelledby="cost-result-title">
-      <h2 id="cost-result-title">Результат</h2>
+      <h2 id="cost-result-title" tabindex="-1">Результат</h2>
       <p id="salon-cost-empty">Введіть дані або заповніть приклад, щоб побачити розрахунок.</p>
       <div id="salon-cost-summary" aria-live="polite" aria-atomic="true" hidden>
         <dl class="salon-cost-metrics">

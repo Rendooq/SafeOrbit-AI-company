@@ -35,21 +35,22 @@ def test_funnel_groups_registered_visits_and_counts_only_confirmed_monthly_payme
             assert (await stranger.get("/superadmin/campaigns")).status_code == 303
             async with sessions() as db:
                 visit = (await db.scalars(select(CampaignVisit))).one()
+                assert visit.demo_opened_at is not None
                 workspace = await db.get(Business, visit.business_id)
                 assert workspace.name == "Funnel Studio"
                 rows, totals = await marketing_funnel.report(db, 30)
-                assert list(rows[0]) == ["linkedin", "slot_recovery", 1, 1, 0, 0]
-                assert totals == [1, 1, 0, 0]
+                assert list(rows[0]) == ["linkedin", "slot_recovery", 1, 1, 1, 0, 0]
+                assert totals == [1, 1, 1, 0, 0]
 
                 db.add(CreemPayment(id="funnel-setup", business_id=workspace.id, product_id="prod_setup",
                                     cents=1800, recurring=False, checkout_id="ch_setup", paid=True))
                 await db.commit()
-                assert (await marketing_funnel.report(db, 30))[1] == [1, 1, 1, 0]
+                assert (await marketing_funnel.report(db, 30))[1] == [1, 1, 1, 1, 0]
 
                 db.add(CreemPayment(id="funnel-monthly", business_id=workspace.id, product_id="prod_custom",
                                     cents=1980, recurring=True, checkout_id="ch_custom", paid=True))
                 await db.commit()
-                assert (await marketing_funnel.report(db, 30))[1] == [1, 1, 1, 1]
+                assert (await marketing_funnel.report(db, 30))[1] == [1, 1, 1, 1, 1]
                 admin = SimpleNamespace(role="superadmin")
                 rendered = await campaign_report(user=admin, db=db)
                 assert "slot_recovery" in rendered.body.decode()
@@ -60,10 +61,10 @@ def test_funnel_groups_registered_visits_and_counts_only_confirmed_monthly_payme
             async with sessions() as db:
                 rows, totals = await marketing_funnel.report(db, 30)
                 assert [list(row) for row in rows] == [
-                    ["linkedin", "slot_recovery", 1, 1, 1, 1],
-                    ["osyo", "safeorbit", 1, 0, 0, 0],
+                    ["linkedin", "slot_recovery", 1, 1, 1, 1, 1],
+                    ["osyo", "safeorbit", 1, 0, 0, 0, 0],
                 ]
-                assert totals == [2, 1, 1, 1]
+                assert totals == [2, 1, 1, 1, 1]
 
     with caplog.at_level(logging.INFO, logger=marketing_funnel.__name__), patch.dict("os.environ", {
         "AUTH_SMS_TOKEN": "", "MARKETPLACE_SMS_TOKEN": "", "CREEM_ENABLED": "0",

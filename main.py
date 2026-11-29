@@ -388,6 +388,7 @@ async def startup():
             "ALTER TABLE businesses ADD COLUMN discount_ends_at TIMESTAMP;",
             "ALTER TABLE businesses ADD COLUMN webhook_secret TEXT;", # New field for webhook signature verification
             "ALTER TABLE businesses ADD COLUMN billing_country TEXT DEFAULT 'ua';",
+            "ALTER TABLE campaign_visits ADD COLUMN demo_opened_at TIMESTAMP;",
             "ALTER TABLE global_payment_settings ADD COLUMN us_bank_name TEXT;",
             "ALTER TABLE global_payment_settings ADD COLUMN us_account_number TEXT;",
             "ALTER TABLE global_payment_settings ADD COLUMN us_routing_number TEXT;",

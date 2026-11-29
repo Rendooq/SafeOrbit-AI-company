@@ -1,10 +1,10 @@
 {% extends "platform/base.html" %}
 {% block title %}Кампанії SafeOrbit{% endblock %}
 {% block meta %}<meta name="robots" content="noindex">{% endblock %}
-{% block locale_assets %}<script defer src="/static/locales/campaigns.js?v=2"></script>{% endblock %}
+{% block locale_assets %}<script defer src="/static/locales/campaigns.js?v=3"></script>{% endblock %}
 {% block links %}<a href="/superadmin">Адмінпанель</a>{% endblock %}
 {% block content %}
-{% set stages = ('Переходи з кампаній', 'Реєстрації', 'Відкриття каси Creem', 'Підтверджені підписки') %}
+{% set stages = ('Переходи з кампаній', 'Запуски демо', 'Реєстрації', 'Відкриття каси Creem', 'Підтверджені підписки') %}
 <header class="page-intro">
   <h1>Кампанії SafeOrbit</h1>
   <p>Від переходу за рекламним посиланням до першої підтвердженої підписки.</p>
@@ -28,8 +28,8 @@
     <table>
       <thead><tr><th scope="col">Джерело</th><th scope="col">Кампанія</th>{% for label in stages %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead>
       <tbody>
-        {% for source, campaign, visits, registrations, checkouts, paid in rows %}
-        <tr><th scope="row" translate="no">{{ source }}</th><td translate="no">{{ campaign or '—' }}</td><td>{{ visits }}</td><td>{{ registrations }}</td><td>{{ checkouts }}</td><td>{{ paid }}</td></tr>
+        {% for source, campaign, visits, demos, registrations, checkouts, paid in rows %}
+        <tr><th scope="row" translate="no">{{ source }}</th><td translate="no">{{ campaign or '—' }}</td><td>{{ visits }}</td><td>{{ demos }}</td><td>{{ registrations }}</td><td>{{ checkouts }}</td><td>{{ paid }}</td></tr>
         {% endfor %}
       </tbody>
     </table>

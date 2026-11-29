@@ -708,7 +708,7 @@ demo_limiter = AttemptLimiter(limit=6)
 
 
 @router.get("/login-demo")
-async def login_demo(request: Request):
+async def login_demo(request: Request, db: AsyncSession = Depends(get_db)):
     existing = request.session.get(DEMO_SESSION_KEY)
     remote = request.client.host if request.client else "unknown"
     if not existing and not demo_limiter.allow(remote):
@@ -721,7 +721,7 @@ async def login_demo(request: Request):
     if campaign:
         request.session[CAMPAIGN_SESSION_KEY] = campaign
     if visit:
-        marketing_funnel.record_demo_open(visit)
+        await marketing_funnel.record_demo_open(visit, db)
         request.session[marketing_funnel.VISIT_SESSION_KEY] = visit
     return RedirectResponse("/admin", status_code=303)
 

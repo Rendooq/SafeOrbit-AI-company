@@ -13,6 +13,7 @@ Object.assign(window.SafeOrbitLocaleCatalog ||= {}, {
     en: "Campaign visits", ru: "Переходы из кампаний", pl: "Wizyty z kampanii", zh: "活动带来的访问",
   },
   "Реєстрації": { en: "Registrations", ru: "Регистрации", pl: "Rejestracje", zh: "注册" },
+  "Запуски демо": { en: "Demo starts", ru: "Запуски демо", pl: "Uruchomienia wersji demo", zh: "启动演示" },
   "Відкриття каси Creem": {
     en: "Creem checkouts opened", ru: "Открытия оплаты Creem", pl: "Otwarte płatności Creem", zh: "打开 Creem 付款页",
   },

@@ -98,19 +98,26 @@ async def capture_visit(request, db):
                 campaign or "unspecified", request.headers.get("sec-fetch-user") == "?1")
 
 
-def record_demo_open(visit):
-    if not isinstance(visit, dict) or visit.get("demo_opened"):
+async def record_demo_open(visit, db):
+    if not isinstance(visit, dict) or visit.get("demo_recorded"):
         return
-    identity = visit.get("identity")
-    if not isinstance(identity, list) or len(identity) != 3:
+    visit_id = visit.get("id", "")
+    if not isinstance(visit_id, str) or not _TOKEN.fullmatch(visit_id):
         return
-    source, campaign, _ = identity
-    if not isinstance(source, str) or source not in SOURCES or not isinstance(campaign, str):
+    now = utc_now()
+    try:
+        result = await db.execute(update(CampaignVisit).where(
+            CampaignVisit.id == visit_id, CampaignVisit.demo_opened_at.is_(None),
+        ).values(demo_opened_at=now).returning(CampaignVisit.source, CampaignVisit.campaign))
+        updated = result.one_or_none()
+        await db.commit()
+    except SQLAlchemyError:
+        await db.rollback()
+        logger.warning("Could not record campaign demo open")
         return
-    if campaign and not _TAG.fullmatch(campaign):
-        return
-    visit["demo_opened"] = True
-    logger.info("Campaign demo opened: source=%s campaign=%s", source, campaign or "unspecified")
+    visit["demo_recorded"] = True
+    if updated:
+        logger.info("Campaign demo opened: source=%s campaign=%s", updated.source, updated.campaign or "unspecified")
 
 
 async def link_registration(request, business_id: int, db):
@@ -136,7 +143,7 @@ async def report(db, days: int):
     counts = await db.execute(
         select(
             CampaignVisit.source, CampaignVisit.campaign,
-            func.count(CampaignVisit.id), func.count(Business.id),
+            func.count(CampaignVisit.id), func.count(CampaignVisit.demo_opened_at), func.count(Business.id),
             func.sum(case((checkout, 1), else_=0)), func.sum(case((paid, 1), else_=0)),
         )
         .outerjoin(Business, Business.id == CampaignVisit.business_id)
@@ -145,4 +152,4 @@ async def report(db, days: int):
         .order_by(func.count(CampaignVisit.id).desc(), CampaignVisit.source, CampaignVisit.campaign)
     )
     rows = counts.all()
-    return rows, [sum(row[column] or 0 for row in rows) for column in range(2, 6)]
+    return rows, [sum(row[column] or 0 for row in rows) for column in range(2, 7)]

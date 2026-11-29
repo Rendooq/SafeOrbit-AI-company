@@ -143,6 +143,7 @@ class CampaignVisit(Base):
     source: Mapped[str] = mapped_column(Text)
     campaign: Mapped[str] = mapped_column(Text)
     visited_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+    demo_opened_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
     business_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("businesses.id", ondelete="SET NULL"), unique=True,
     )

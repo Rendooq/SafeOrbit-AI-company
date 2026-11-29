@@ -35,6 +35,7 @@ PUBLIC_SITE = "https://safeorbit.com.pl"
 PUBLIC_SUPPORT_EMAIL = "Founde@safeorbit.com.pl"
 LEGACY_PUBLIC_HOST = "safeorbit-crm.onrender.com"
 SALON_PAGE = "/crm-dlia-saloniv"
+BOOKING_VIDEO_PAGE = "/video-onlain-zapys"
 PRICING_PAGE = "/taryfy"
 BOOKING_TEMPLATE_PAGE = "/shablon-zhurnalu-zapysiv"
 SCHEDULE_AUDIT_PAGE = "/rozbir-rozkladu"
@@ -457,6 +458,26 @@ async def booking_demo_video_link():
                             status_code=307)
 
 
+@router.get(BOOKING_VIDEO_PAGE, response_class=HTMLResponse)
+async def booking_video_page(request: Request, db: AsyncSession = Depends(get_db)):
+    await marketing_funnel.capture_visit(request, db)
+    campaign_attribution(request)
+    video = {
+        "@context": "https://schema.org",
+        "@type": "VideoObject",
+        "name": "Як клієнт записується онлайн у SafeOrbit",
+        "description": "За 21 секунду покажемо, як клієнт обирає час, а підтверджений візит з’являється в календарі майстра.",
+        "thumbnailUrl": f"{PUBLIC_SITE}/static/v2/booking-demo-poster.jpg",
+        "uploadDate": "2026-11-27T18:48:03+01:00",
+        "duration": "PT21S",
+        "contentUrl": f"{PUBLIC_SITE}/static/v2/booking-demo.mp4",
+        "inLanguage": "uk",
+    }
+    return HTMLResponse(render_template(
+        "platform/booking-video.html", canonical=PUBLIC_SITE + BOOKING_VIDEO_PAGE, video=video,
+    ))
+
+
 @router.get(PRICING_PAGE, response_class=HTMLResponse)
 async def public_pricing(db: AsyncSession = Depends(get_db), request: Request = None):
     await marketing_funnel.capture_visit(request, db)
@@ -537,6 +558,7 @@ async def sitemap_xml():
         f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
         f'<url><loc>{PUBLIC_SITE}/</loc></url>'
         f'<url><loc>{PUBLIC_SITE}{SALON_PAGE}</loc></url>'
+        f'<url><loc>{PUBLIC_SITE}{BOOKING_VIDEO_PAGE}</loc></url>'
         f'<url><loc>{PUBLIC_SITE}{PRICING_PAGE}</loc></url>'
         f'<url><loc>{PUBLIC_SITE}/maistry</loc></url>'
         f'<url><loc>{PUBLIC_SITE}{BOOKING_TEMPLATE_PAGE}</loc></url>'

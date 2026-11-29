@@ -1,0 +1,10 @@
+.booking-video {
+  display: block;
+  width: min(100%, 18rem);
+  height: auto;
+  aspect-ratio: 9 / 16;
+  margin: 0 auto 1.5rem;
+  border: 1px solid var(--platform-border);
+  border-radius: 16px;
+  background: #121121;
+}

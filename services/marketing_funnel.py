@@ -12,7 +12,7 @@ from utils.auth import AttemptLimiter
 
 
 LANDINGS = {
-    "/", "/taryfy", "/crm-dlia-saloniv", "/shablon-zhurnalu-zapysiv",
+    "/", "/taryfy", "/crm-dlia-saloniv", "/shablon-zhurnalu-zapysiv", "/video-onlain-zapys",
     "/rozbir-rozkladu", "/yak-zapovnyty-vilni-vikna-u-saloni", "/register", "/zvirka-pisliaplaty",
 }
 SOURCES = {

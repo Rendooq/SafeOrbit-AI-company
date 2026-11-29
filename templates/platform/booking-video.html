@@ -1,0 +1,32 @@
+{% extends "platform/base.html" %}
+{% block title %}{{ video.name }}{% endblock %}
+{% block meta %}
+  <meta name="description" content="{{ video.description }}">
+  <link rel="canonical" href="{{ canonical }}">
+  <meta property="og:type" content="video.other">
+  <meta property="og:url" content="{{ canonical }}">
+  <meta property="og:title" content="{{ video.name }}">
+  <meta property="og:description" content="{{ video.description }}">
+  <meta property="og:image" content="{{ video.thumbnailUrl }}">
+  <meta property="og:video" content="{{ video.contentUrl }}">
+  <meta property="og:video:type" content="video/mp4">
+  <script type="application/ld+json">{{ video | tojson }}</script>
+{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/v2/booking-video.css">{% endblock %}
+{% block locale_assets %}<script defer src="/static/locales/booking-video.js"></script>{% endblock %}
+{% block layout %}narrow-frame{% endblock %}
+{% block links %}<a href="/crm-dlia-saloniv">CRM для салонів</a><a href="/taryfy">Тарифи</a>{% endblock %}
+{% block content %}
+<article>
+  <header class="page-intro">
+    <h1>{{ video.name }}</h1>
+    <p>{{ video.description }}</p>
+  </header>
+  <video class="booking-video" controls playsinline preload="metadata" width="1080" height="1920"
+         poster="{{ video.thumbnailUrl }}" aria-label="{{ video.name }}">
+    <source src="{{ video.contentUrl }}" type="video/mp4">
+    <a href="{{ video.contentUrl }}">Відкрити відео</a>
+  </video>
+  <a class="platform-button" href="/login-demo">Відкрити безкоштовне демо</a>
+</article>
+{% endblock %}

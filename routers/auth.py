@@ -32,6 +32,7 @@ from utils.auth import AttemptLimiter, normalize_username, login_limiter, regist
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Authentication"])
 PUBLIC_SITE = "https://safeorbit.com.pl"
+PUBLIC_SUPPORT_EMAIL = "Founde@safeorbit.com.pl"
 LEGACY_PUBLIC_HOST = "safeorbit-crm.onrender.com"
 SALON_PAGE = "/crm-dlia-saloniv"
 PRICING_PAGE = "/taryfy"
@@ -320,7 +321,7 @@ async def online_subscription_terms(plan: str):
     if not version:
         raise HTTPException(404)
     return HTMLResponse(render_template("auth/creem-offer.html", plan_name=PLAN_NAMES[plan], version=version,
-                                        monthly=creem.advertised(plan)[0].cents))
+                                        monthly=creem.advertised(plan)[0].cents, support_email=PUBLIC_SUPPORT_EMAIL))
 
 
 @router.post("/pending-activation/{id}/documents")
@@ -473,7 +474,7 @@ async def public_pricing(db: AsyncSession = Depends(get_db), request: Request = 
         for plan in PLAN_NAMES
     }
     return HTMLResponse(render_template(
-        "marketing/pricing.html", canonical=PUBLIC_SITE + PRICING_PAGE,
+        "marketing/pricing.html", canonical=PUBLIC_SITE + PRICING_PAGE, support_email=PUBLIC_SUPPORT_EMAIL,
         plans=creem.PLAN_PRICES, plan_names=PLAN_NAMES, active_plans=active_plans,
         industry_options=industry_options, online_plans=online_plans, agreements=agreements,
         has_campaign=bool(campaign_attribution(request)),

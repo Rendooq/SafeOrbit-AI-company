@@ -47,9 +47,9 @@
   <link rel="canonical" href="{{ canonical }}">
   <link rel="stylesheet" href="/static/v2/core.css?v=radical-final">
   <link rel="stylesheet" href="/static/v2/home.css?v=conversion2">
-  <link rel="stylesheet" href="/static/v2/pricing.css?v=all-plans">
+  <link rel="stylesheet" href="/static/v2/pricing.css?v=contact">
   <script src="/static/locales/catalog.js?v=complete-locales1" defer></script>
-  <script src="/static/locales/pricing.js?v=2" defer></script>
+  <script src="/static/locales/pricing.js?v=contact" defer></script>
   <script src="/static/i18n.js?v=complete-locales1" defer></script>
   <link rel="stylesheet" href="/static/v2/product.css?v=1">
 </head>
@@ -65,6 +65,10 @@
     <nav class="plan-jumps" aria-label="Тарифи SafeOrbit">
       {% for plan, name in plan_names.items() %}<a href="#plan-{{ plan }}">{{ name }}</a>{% endfor %}
     </nav>
+    <p class="pricing-contact">
+      <span>Є питання про тариф або підключення?</span>
+      <a href="mailto:{{ support_email }}" data-i18n-ignore>{{ support_email }}</a>
+    </p>
   </header>
   <section class="pricing-group" aria-labelledby="crm-plans">
     <h2 id="crm-plans">CRM для сервісного бізнесу</h2>

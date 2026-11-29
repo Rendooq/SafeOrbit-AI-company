@@ -138,4 +138,10 @@ Object.assign(window.SafeOrbitLocaleCatalog ||= {}, {
   "Перевірити SafeOrbit в демо ↗": {
     en: "Try the SafeOrbit demo ↗", ru: "Проверить SafeOrbit в демо ↗", pl: "Sprawdź demo SafeOrbit ↗", zh: "试用 SafeOrbit 演示 ↗",
   },
+  "Є питання про тариф або підключення?": {
+    "en": "Questions about a plan or setup?",
+    "ru": "Есть вопросы о тарифе или подключении?",
+    "pl": "Masz pytania o plan lub wdrożenie?",
+    "zh": "对套餐或开通有疑问？"
+  },
 });

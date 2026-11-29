@@ -6,6 +6,8 @@
 
 .pricing-header h1 { margin: 0 0 10px; font-size: clamp(2rem, 5vw, 3.5rem); line-height: 1.1; }
 .pricing-header p { max-width: 57ch; color: var(--ui-muted); }
+.pricing-contact { display: flex; flex-wrap: wrap; gap: .25rem .55rem; margin-block: 14px 0; font-size: .9rem; }
+.pricing-contact a { color: var(--ui-accent); text-decoration: underline; text-underline-offset: .2em; overflow-wrap: anywhere; }
 .plan-jumps { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .plan-jumps a { display: inline-flex; align-items: center; min-height: 40px; padding: 6px 13px; border: 1px solid var(--ui-border); border-radius: 9px; color: var(--ui-text); background: var(--ui-surface); font-size: .875rem; }
 .plan-jumps a:hover { border-color: var(--ui-accent); }

@@ -159,6 +159,7 @@ def test_public_pricing_lists_every_plan_and_respects_online_availability():
             async with sessions() as db:
                 with patch.dict("os.environ", {"CREEM_ENABLED": "0"}):
                     offline = (await auth.public_pricing(db=db)).body.decode()
+                    assert 'href="mailto:Founde@safeorbit.com.pl"' in offline
                 plan_prices = {"plan1": "9.90", "plan2": "16.74", "commerce": "14.90",
                                "production": "12.90", "custom": "19.80"}
                 for plan, price in plan_prices.items():

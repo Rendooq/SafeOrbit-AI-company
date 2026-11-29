@@ -123,6 +123,32 @@ def test_print_guide_reports_the_missing_bleed_in_the_downloaded_sample():
     asyncio.run(scenario())
 
 
+def test_product_feed_download_uses_reference_and_preserves_unresolved_issue():
+    from xml.etree import ElementTree
+
+    async def scenario():
+        async with test_app() as (visitor, _, _):
+            guide = await visitor.get(auth.PRODUCT_FEED_PAGE)
+            assert guide.status_code == 200
+            assert "Ціна або наявність не збігається з контрольною таблицею" in guide.text
+            assert f'href="/{auth.PRODUCT_FEED_SAMPLE}"' in guide.text
+            assert f'href="/{auth.PRODUCT_FEED_REFERENCE}"' in guide.text
+            download = await visitor.get(auth.PRODUCT_FEED_PAGE + "/vypravlenyi.xml")
+            assert download.status_code == 200
+            assert download.headers["content-disposition"].startswith("attachment;")
+            assert download.headers["x-robots-tag"] == "noindex"
+            ns = {"g": "http://base.google.com/ns/1.0"}
+            notebook, pencils = ElementTree.fromstring(download.content).findall("./channel/item")
+            assert notebook.findtext("g:price", namespaces=ns) == "219.00 UAH"
+            assert notebook.findtext("g:availability", namespaces=ns) == "out_of_stock"
+            assert pencils.find("g:image_link", namespaces=ns) is None
+            assert [row[0] for row in auth.product_feed_example()[1]] == ["DEMO-02"]
+            assert f'href="{auth.PRODUCT_FEED_PAGE}"' in (await visitor.get(auth.RETAIL_PAGE)).text
+            assert f"<loc>{auth.PUBLIC_SITE}{auth.PRODUCT_FEED_PAGE}</loc>" in (await visitor.get("/sitemap.xml")).text
+
+    asyncio.run(scenario())
+
+
 def test_public_booking_qr_generates_a_download_and_rejects_invalid_links():
     import base64
     import re

@@ -1,0 +1,57 @@
+{% extends "platform/base.html" %}
+{% set page_title = "Перевірка XML-фіда для Google Shopping" %}
+{% set description = "Завантажте зразок товарного XML-фіда, звірте ціни й залишки з CSV та перегляньте, які помилки SafeOrbit знаходить до імпорту." %}
+{% block title %}{{ page_title }} | SafeOrbit{% endblock %}
+{% block meta %}
+  <meta name="description" content="{{ description }}">
+  <link rel="canonical" href="{{ canonical }}">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="uk_UA">
+  <meta property="og:url" content="{{ canonical }}">
+  <meta property="og:title" content="{{ page_title }} | SafeOrbit">
+  <meta property="og:description" content="{{ description }}">
+{% endblock %}
+{% block locale_assets %}<script defer src="/static/locales/retail.js"></script><script defer src="/static/locales/feed-guide.js"></script>{% endblock %}
+{% block layout %}book-frame{% endblock %}
+{% block links %}<a href="/crm-dlia-internet-mahazynu">CRM для інтернет-магазину</a><a href="/taryfy#plan-commerce">Тарифи</a>{% endblock %}
+{% block content %}
+  <header class="page-intro">
+    <h1>{{ page_title }}</h1>
+    <p>{{ description }}</p>
+    <div class="record-actions">
+      <a href="{{ sample_url }}" class="platform-button" download>Завантажити зразок XML</a>
+      <a href="{{ reference_url }}" class="platform-button secondary" download>Завантажити контрольний CSV</a>
+    </div>
+  </header>
+  <div class="records">
+    <section class="platform-panel" aria-labelledby="feed-report-title">
+      <h2 id="feed-report-title">Що показала перевірка</h2>
+      <p>У зразку два товари. SafeOrbit порівняв їх за ID та знайшов різницю в ціні й наявності блокнота. Для олівців бракує посилання на зображення.</p>
+      <div class="table-scroll">
+        <table aria-labelledby="feed-report-title">
+          <thead><tr><th scope="col">ID</th><th scope="col">Товар</th><th scope="col">Зауваження до вихідного XML</th></tr></thead>
+          <tbody>
+            {% for id, title, issue in before %}<tr><th scope="row">{{ id }}</th><td>{{ title }}</td><td>{{ issue }}</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section class="platform-panel" aria-labelledby="feed-repair-title">
+      <h2 id="feed-repair-title">Що змінилося у виправленій копії</h2>
+      <p>Для DEMO-01 ціна змінилася з 199.00 на 219.00 UAH, а наявність — з in_stock на out_of_stock. Значення взяті з контрольного CSV.</p>
+      <ul>
+        {% for id, _, issue in after %}<li><code>{{ id }}</code> <span>{{ issue }}</span></li>{% endfor %}
+      </ul>
+      <p>Додайте справжню адресу фото для DEMO-02, коли вона є в каталозі. Зразок містить умовні товари та адреси.</p>
+      <a class="platform-button secondary" href="/perevirka-xml-fida/vypravlenyi.xml" download>Завантажити виправлену копію XML</a>
+    </section>
+    <section class="platform-panel">
+      <h2>Перевірте фід свого магазину</h2>
+      <p>У кабінеті Commerce можна перевірити власний RSS або Atom XML-фід, звірити його з CSV і зберегти виправлену копію. Модулі доступні за активною підпискою.</p>
+      <div class="record-actions">
+        <a class="platform-button" href="/taryfy#plan-commerce">Переглянути тариф Commerce</a>
+        <a href="/register?industry=retail">Створити акаунт</a>
+      </div>
+    </section>
+  </div>
+{% endblock %}

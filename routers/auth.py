@@ -46,6 +46,9 @@ SCHEDULE_AUDIT_PAGE = "/rozbir-rozkladu"
 SLOT_RECOVERY_PAGE = "/yak-zapovnyty-vilni-vikna-u-saloni"
 COD_GUIDE_PAGE = "/zvirka-pisliaplaty"
 RETAIL_PAGE = "/crm-dlia-internet-mahazynu"
+PRODUCT_FEED_PAGE = "/perevirka-xml-fida"
+PRODUCT_FEED_SAMPLE = "static/templates/pryklad-tovarnoho-fida.xml"
+PRODUCT_FEED_REFERENCE = "static/templates/pryklad-tsin-i-zalyshkiv.csv"
 PRINT_GUIDE_PAGE = "/perevirka-pdf-dlia-druku"
 PRINT_SAMPLE = "static/templates/pryklad-maketa-a6.pdf"
 BOOKING_QR_PAGE = "/qr-dlia-onlain-zapysu"
@@ -581,6 +584,36 @@ async def retail_landing(request: Request, db: AsyncSession = Depends(get_db)):
 
 
 @lru_cache(maxsize=1)
+def product_feed_example():
+    source = (ROOT / PRODUCT_FEED_SAMPLE).read_bytes()
+    reference = (ROOT / PRODUCT_FEED_REFERENCE).read_text(encoding="utf-8")
+    before = workspace_tools.feeds(source, reference, repair=True)
+    after = workspace_tools.feeds(before["repaired_xml"], reference)
+    return before["rows"], after["rows"], before["repaired_xml"]
+
+
+@router.get(PRODUCT_FEED_PAGE, response_class=HTMLResponse)
+async def product_feed_guide(request: Request, db: AsyncSession = Depends(get_db)):
+    await marketing_funnel.capture_visit(request, db)
+    campaign_attribution(request)
+    before, after, _ = await run_in_threadpool(product_feed_example)
+    return HTMLResponse(render_template(
+        "platform/product-feed-guide.html", canonical=PUBLIC_SITE + PRODUCT_FEED_PAGE,
+        sample_url="/" + PRODUCT_FEED_SAMPLE, reference_url="/" + PRODUCT_FEED_REFERENCE,
+        before=before, after=after,
+    ))
+
+
+@router.get(PRODUCT_FEED_PAGE + "/vypravlenyi.xml", include_in_schema=False)
+async def corrected_product_feed_example():
+    _, _, repaired_xml = await run_in_threadpool(product_feed_example)
+    return Response(repaired_xml, media_type="application/xml", headers={
+        "Content-Disposition": 'attachment; filename="safeorbit-pryklad-vypravlenyi.xml"',
+        "X-Robots-Tag": "noindex",
+    })
+
+
+@lru_cache(maxsize=1)
 def print_example_report():
     return workspace_tools.preflight((ROOT / PRINT_SAMPLE).read_bytes(), "105", "148", "3", "300")
 
@@ -657,6 +690,7 @@ async def sitemap_xml():
         f'<url><loc>{PUBLIC_SITE}{SLOT_RECOVERY_PAGE}</loc></url>'
         f'<url><loc>{PUBLIC_SITE}{COD_GUIDE_PAGE}</loc></url>'
         f'<url><loc>{PUBLIC_SITE}{RETAIL_PAGE}</loc></url>'
+        f'<url><loc>{PUBLIC_SITE}{PRODUCT_FEED_PAGE}</loc></url>'
         f'<url><loc>{PUBLIC_SITE}{PRINT_GUIDE_PAGE}</loc></url>'
         f'<url><loc>{PUBLIC_SITE}{BOOKING_QR_PAGE}</loc></url></urlset>',
         media_type="application/xml",

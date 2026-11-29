@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss xmlns:g="http://base.google.com/ns/1.0" version="2.0">
+  <channel>
+    <title>Навчальний магазин</title>
+    <link>https://example.com/</link>
+    <description>Навчальний приклад фіда для перевірки в SafeOrbit.</description>
+    <item>
+      <g:id>DEMO-01</g:id>
+      <g:title>Блокнот A5</g:title>
+      <g:description>Блокнот у твердій обкладинці, 96 аркушів.</g:description>
+      <g:link>https://example.com/products/notebook</g:link>
+      <g:image_link>https://example.com/images/notebook.jpg</g:image_link>
+      <g:condition>new</g:condition>
+      <g:availability>in_stock</g:availability>
+      <g:price>199.00 UAH</g:price>
+    </item>
+    <item>
+      <g:id>DEMO-02</g:id>
+      <g:title>Набір олівців</g:title>
+      <g:description>Шість графітових олівців для скетчів.</g:description>
+      <g:link>https://example.com/products/pencils</g:link>
+      <g:condition>new</g:condition>
+      <g:availability>in_stock</g:availability>
+      <g:price>125.00 UAH</g:price>
+    </item>
+  </channel>
+</rss>

@@ -13,7 +13,7 @@
   <meta property="og:image" content="{{ image }}">
   <meta name="twitter:card" content="summary_large_image">
 {% endblock %}
-{% block locale_assets %}<script defer src="/static/locales/cod-guide.js?v=report"></script><script defer src="/static/locales/retail.js"></script>{% endblock %}
+{% block locale_assets %}<script defer src="/static/locales/cod-guide.js?v=report"></script><script defer src="/static/locales/retail.js"></script><script defer src="/static/locales/feed-guide.js"></script>{% endblock %}
 {% block layout %}book-frame{% endblock %}
 {% block links %}<a href="/zvirka-pisliaplaty">Звірка післяплати</a><a href="/taryfy#plan-commerce">Тарифи</a>{% endblock %}
 {% block content %}
@@ -34,6 +34,7 @@
     <section class="platform-panel">
       <h2>Перевірка товарного фіда</h2>
       <p>Перевірте XML-фід для Google Shopping. Звіт покаже проблемні позиції. Якщо маєте довідник цін і залишків, збережіть виправлену копію фіда.</p>
+      <a href="/perevirka-xml-fida">Переглянути приклад перевірки фіда</a>
     </section>
     <section class="platform-panel">
       <h2>Моніторинг покупки</h2>

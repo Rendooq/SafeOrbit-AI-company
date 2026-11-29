@@ -52,5 +52,40 @@ Object.assign(window.SafeOrbitLocaleCatalog ||= {}, {
     "ru": "Посмотреть тариф Workshop",
     "pl": "Zobacz plan Workshop",
     "zh": "查看 Workshop 套餐"
+  },
+  "Калькулятор вильотів для друку": {
+    en: "Print bleed calculator", ru: "Калькулятор вылетов для печати",
+    pl: "Kalkulator spadów drukarskich", zh: "印刷出血计算器"
+  },
+  "Введіть розмір після обрізки та виліт з одного боку. Калькулятор додасть його з обох боків по ширині й висоті.": {
+    en: "Enter the finished trim size and the bleed on one edge. The calculator adds bleed to both sides of the width and height.",
+    ru: "Введите размер после обрезки и вылет с одной стороны. Калькулятор добавит его с обеих сторон по ширине и высоте.",
+    pl: "Wpisz format po przycięciu i spad przy jednej krawędzi. Kalkulator doliczy spad do obu krawędzi na szerokość i wysokość.",
+    zh: "输入裁切后的尺寸和单边出血值。计算器会在宽度和高度的两端分别加上出血。"
+  },
+  "Ширина після обрізки, мм": {
+    en: "Trim width, mm", ru: "Ширина после обрезки, мм", pl: "Szerokość po przycięciu, mm", zh: "裁切宽度（毫米）"
+  },
+  "Висота після обрізки, мм": {
+    en: "Trim height, mm", ru: "Высота после обрезки, мм", pl: "Wysokość po przycięciu, mm", zh: "裁切高度（毫米）"
+  },
+  "Виліт з одного боку, мм": {
+    en: "Bleed per edge, mm", ru: "Вылет с одной стороны, мм", pl: "Spad przy jednej krawędzi, mm", zh: "单边出血（毫米）"
+  },
+  "Розмір макета з вильотами": {
+    en: "Artwork size including bleed", ru: "Размер макета с вылетами",
+    pl: "Rozmiar projektu ze spadami", zh: "含出血的稿件尺寸"
+  },
+  "Вкажіть ширину й висоту від 1 до 5000 мм та виліт від 0 до 100 мм.": {
+    en: "Use a width and height from 1 to 5000 mm and a bleed from 0 to 100 mm.",
+    ru: "Укажите ширину и высоту от 1 до 5000 мм и вылет от 0 до 100 мм.",
+    pl: "Wpisz szerokość i wysokość od 1 do 5000 mm oraz spad od 0 do 100 mm.",
+    zh: "宽度和高度须在 1 到 5000 毫米之间，出血须在 0 到 100 毫米之间。"
+  },
+  "Значення обчислюються у браузері. Потрібний виліт уточніть у друкарні.": {
+    en: "The calculation runs in your browser. Ask your print shop what bleed it requires.",
+    ru: "Расчёт выполняется в браузере. Нужный вылет уточните в типографии.",
+    pl: "Obliczenia odbywają się w przeglądarce. Wymagany spad sprawdź w drukarni.",
+    zh: "计算在浏览器中完成。请向印刷厂确认所需出血值。"
   }
 });

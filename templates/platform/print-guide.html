@@ -3,7 +3,7 @@
 {% set description = "Подивіться, як SafeOrbit перевіряє формат і вильоти на двосторінковому PDF. Завантажте зразок і порівняйте результат." %}
 {% block title %}{{ page_title }} | SafeOrbit{% endblock %}
 {% block meta %}
-  <meta name="description" content="{{ description }}">
+  <meta name="description" content="Розрахуйте розмір макета з вильотами в міліметрах. Завантажте зразок PDF A6 і подивіться, як SafeOrbit перевіряє формат перед друком.">
   <link rel="canonical" href="{{ canonical }}">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="uk_UA">
@@ -11,7 +11,7 @@
   <meta property="og:title" content="{{ page_title }} | SafeOrbit">
   <meta property="og:description" content="{{ description }}">
 {% endblock %}
-{% block locale_assets %}<script defer src="/static/locales/print-guide.js"></script>{% endblock %}
+{% block locale_assets %}<script defer src="/static/locales/print-guide.js?v=bleed"></script><script defer src="/static/v2/print-bleed.js"></script>{% endblock %}
 {% block layout %}book-frame{% endblock %}
 {% block links %}<a href="/taryfy#plan-production">Тарифи</a>{% endblock %}
 {% block content %}
@@ -24,6 +24,26 @@
     </div>
   </header>
   <div class="records">
+    <section class="platform-panel" id="print-bleed" aria-labelledby="print-bleed-title" hidden>
+      <h2 id="print-bleed-title">Калькулятор вильотів для друку</h2>
+      <p>Введіть розмір після обрізки та виліт з одного боку. Калькулятор додасть його з обох боків по ширині й висоті.</p>
+      <form id="print-bleed-form">
+        <div class="field-grid">
+          <label for="print-width">Ширина після обрізки, мм
+            <input id="print-width" required type="number" inputmode="decimal" min="1" max="5000" step="0.01" value="105">
+          </label>
+          <label for="print-height">Висота після обрізки, мм
+            <input id="print-height" required type="number" inputmode="decimal" min="1" max="5000" step="0.01" value="148">
+          </label>
+          <label for="print-margin">Виліт з одного боку, мм
+            <input id="print-margin" required type="number" inputmode="decimal" min="0" max="100" step="0.01" value="3">
+          </label>
+        </div>
+        <p><strong>Розмір макета з вильотами</strong><br><output id="print-bleed-result" for="print-width print-height print-margin"></output><span id="print-bleed-unit"> mm</span></p>
+        <p id="print-bleed-error" class="fine" hidden>Вкажіть ширину й висоту від 1 до 5000 мм та виліт від 0 до 100 мм.</p>
+      </form>
+      <p class="fine">Значення обчислюються у браузері. Потрібний виліт уточніть у друкарні.</p>
+    </section>
     <section class="platform-panel" id="print-report" aria-labelledby="print-report-title">
       <h2 id="print-report-title">Результат перевірки</h2>
       <p>У профілі прикладу задано формат A6 (105 × 148 мм), виліт 3 мм і мінімум 300 ppi для растрових зображень.</p>

@@ -21,10 +21,11 @@ LANDINGS = {
 SOURCES = {
     "linkedin", "facebook", "instagram", "spilno", "osyo", "product-radar", "product_radar",
     "g2", "capterra", "getapp", "software-advice", "telegram", "email", "referral",
-    "partner", "youtube", "reddit", "mikrolista", "google", "bing", "duckduckgo", "brave",
+    "partner", "youtube", "reddit", "mikrolista", "google", "bing", "duckduckgo", "brave", "x",
 }
 CAMPAIGN_KEYS = ("utm_source", "utm_medium", "utm_campaign")
 DIRECTORY_CAMPAIGNS = {
+    "apprater.net": "apprater_product",
     "chipjourney.com": "chipjourney_product",
     "listedstartups.com": "listedstartups_product",
     "toolsforsellers.com": "toolsforsellers_commerce",
@@ -69,6 +70,8 @@ def campaign_tags(request) -> dict[str, str]:
         return tags
     if campaign := DIRECTORY_CAMPAIGNS.get(host):
         return {"utm_source": "referral", "utm_medium": "directory", "utm_campaign": campaign}
+    if host in {"t.co", "x.com", "twitter.com"}:
+        return {"utm_source": "x", "utm_medium": "social", "utm_campaign": "x_referral"}
     if source := SEARCH_SOURCES.get(host):
         return {"utm_source": source, "utm_medium": "organic", "utm_campaign": "organic_search"}
     return tags

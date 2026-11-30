@@ -147,6 +147,23 @@ def test_directory_referrer_is_used_when_the_public_link_has_no_campaign_tags():
     asyncio.run(scenario())
 
 
+def test_apprater_and_x_referrals_end_up_in_distinct_campaigns():
+    async def scenario():
+        async with test_app() as (directory_visitor, x_visitor, sessions):
+            await directory_visitor.get("/", headers={"Referer": "https://apprater.net/apps/safeorbit-crm"})
+            await x_visitor.get("/", headers={"Referer": "https://t.co/example"})
+            registration = await x_visitor.get("/register?industry=barbershop")
+            assert 'name="utm_source" value="x"' in registration.text
+            assert 'name="utm_medium" value="social"' in registration.text
+            async with sessions() as db:
+                rows, _ = await marketing_funnel.report(db, 30)
+                assert {tuple(row[:3]) for row in rows} == {
+                    ("referral", "apprater_product", 1), ("x", "x_referral", 1),
+                }
+
+    asyncio.run(scenario())
+
+
 def test_organic_search_attributes_the_visit_without_saving_queries():
     async def scenario():
         async with test_app() as (visitor, other_visitor, sessions):

@@ -17,6 +17,10 @@ Object.assign(window.SafeOrbitLocaleCatalog ||= {}, {
     en: "Enable JavaScript in your browser to calculate.", ru: "Для расчёта включите JavaScript в браузере.",
     pl: "Włącz JavaScript w przeglądarce, aby wykonać obliczenia.", zh: "请在浏览器中启用 JavaScript 以进行计算。",
   },
+  "Приклад розрахунку у відео українською (36 с)": {
+    en: "Watch a worked example in Ukrainian (36 sec)", ru: "Пример расчёта на видео на украинском (36 с)",
+    pl: "Przykładowe obliczenie w filmie po ukraińsku (36 s)", zh: "乌克兰语计算示例视频（36 秒）",
+  },
   "Ціна, витрати та кількість візитів": {
     en: "Price, costs and visit count", ru: "Цена, расходы и количество визитов",
     pl: "Cena, koszty i liczba wizyt", zh: "价格、成本和到店次数",

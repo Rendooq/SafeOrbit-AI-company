@@ -21,13 +21,14 @@ LANDINGS = {
 SOURCES = {
     "linkedin", "facebook", "instagram", "spilno", "osyo", "product-radar", "product_radar",
     "g2", "capterra", "getapp", "software-advice", "telegram", "email", "referral",
-    "partner", "youtube", "reddit", "mikrolista", "google", "bing", "duckduckgo", "brave", "x",
+    "partner", "youtube", "reddit", "mikrolista", "lorikroo", "google", "bing", "duckduckgo", "brave", "x",
 }
 CAMPAIGN_KEYS = ("utm_source", "utm_medium", "utm_campaign")
 DIRECTORY_CAMPAIGNS = {
     "apprater.net": "apprater_product",
     "chipjourney.com": "chipjourney_product",
     "listedstartups.com": "listedstartups_product",
+    "lorikroo.com": "salon_unit_economics",
     "toolsforsellers.com": "toolsforsellers_commerce",
     "zearches.com": "zearches_product",
 }

@@ -29,7 +29,10 @@
           <input id="booking-url" name="booking_url" type="url" inputmode="url" autocomplete="off" maxlength="512"
                  required placeholder="https://example.com/booking" value="{{ booking_url or '' }}">
         </label>
-        <button type="submit" class="platform-button">Створити QR-код для запису</button>
+        <div class="record-actions">
+          <button type="submit" class="platform-button">Створити QR-код для запису</button>
+          <button type="submit" name="example" value="booking" formnovalidate class="platform-button secondary">Згенерувати приклад</button>
+        </div>
       </form>
       <p class="fine">SafeOrbit створює код з адреси, яку ви ввели. Ми не відкриваємо це посилання й не зберігаємо його.</p>
     </section>
@@ -38,6 +41,7 @@
       <div class="qr-print-card">
         <h2 id="booking-qr-title">Запишіться онлайн</h2>
         <p>Відскануйте код камерою телефона.</p>
+        {% if example %}<p>Ця картка відкриває демонстраційний запис SafeOrbit.</p>{% endif %}
         <img src="{{ image }}" alt="QR-код для онлайн-запису">
       </div>
       <div class="record-actions qr-result-actions">
@@ -49,7 +53,10 @@
     <section class="platform-panel qr-next">
       <h2>Ще немає посилання для запису?</h2>
       <p>Перегляньте, як клієнти обирають послугу й майстра, а запис з’являється у спільному календарі.</p>
-      <a href="/video-onlain-zapys">Відкрити відео</a>
+      <div class="record-actions">
+        <a class="platform-button" href="/login-demo?view=booking">Спробувати запис як клієнт</a>
+        <a class="platform-button secondary" href="/crm-dlia-saloniv#pidkliuchyty-salon">Умови підключення для салону</a>
+      </div>
     </section>
   </div>
 {% endblock %}

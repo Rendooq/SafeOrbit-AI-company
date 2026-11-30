@@ -243,6 +243,8 @@ def test_public_booking_qr_generates_a_download_and_rejects_invalid_links():
             assert landing.status_code == 200
             assert f'action="{auth.BOOKING_QR_PAGE}"' in landing.text
             assert 'id="booking-qr-result"' not in landing.text
+            assert 'href="/login-demo?view=booking"' in landing.text
+            assert 'href="/crm-dlia-saloniv#pidkliuchyty-salon"' in landing.text
             assert f'href="{auth.BOOKING_QR_PAGE}"' in (await visitor.get(auth.SALON_PAGE)).text
             assert f"<loc>{auth.PUBLIC_SITE}{auth.BOOKING_QR_PAGE}</loc>" in (await visitor.get("/sitemap.xml")).text
 
@@ -261,6 +263,11 @@ def test_public_booking_qr_generates_a_download_and_rejects_invalid_links():
             assert result.headers["cache-control"] == "private, no-store"
             payload = re.search(r'src="data:image/png;base64,([^"]+)"', result.text).group(1)
             assert base64.b64decode(payload).startswith(bytes.fromhex("89504e470d0a1a0a"))
+
+            example = await post(visitor, auth.BOOKING_QR_PAGE, {"example": "booking"})
+            assert example.status_code == 200
+            assert "Ця картка відкриває демонстраційний запис SafeOrbit." in example.text
+            assert auth.booking_qr_image(f"{auth.PUBLIC_SITE}/login-demo?view=booking") in example.text
 
     asyncio.run(scenario())
 

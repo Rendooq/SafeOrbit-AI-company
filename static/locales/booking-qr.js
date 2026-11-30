@@ -71,11 +71,29 @@ Object.assign(window.SafeOrbitLocaleCatalog ||= {}, {
     "pl": "Zobacz, jak klient wybiera usługę i specjalistę, a wizyta trafia do wspólnego kalendarza.",
     "zh": "了解客户如何选择服务和技师，以及预约如何出现在共享日历中。"
   },
-  "Відкрити відео": {
-    "en": "Open video",
-    "ru": "Открыть видео",
-    "pl": "Otwórz film",
-    "zh": "打开视频"
+  "Згенерувати приклад": {
+    "en": "Generate an example",
+    "ru": "Сгенерировать пример",
+    "pl": "Wygeneruj przykład",
+    "zh": "生成示例"
+  },
+  "Ця картка відкриває демонстраційний запис SafeOrbit.": {
+    "en": "This sign opens the SafeOrbit booking demo.",
+    "ru": "Эта табличка открывает демозапись SafeOrbit.",
+    "pl": "Ta tabliczka prowadzi do rezerwacji demonstracyjnej SafeOrbit.",
+    "zh": "这张提示卡会打开 SafeOrbit 预约演示。"
+  },
+  "Спробувати запис як клієнт": {
+    "en": "Try booking as a customer",
+    "ru": "Попробовать запись как клиент",
+    "pl": "Wypróbuj rezerwację jako klient",
+    "zh": "以客户身份试用预约"
+  },
+  "Умови підключення для салону": {
+    "en": "See how to activate your salon",
+    "ru": "Условия подключения для салона",
+    "pl": "Warunki uruchomienia dla salonu",
+    "zh": "查看沙龙开通条件"
   },
   "Вкажіть повну адресу для запису, яка починається з https:// і має до 512 байтів.": {
     "en": "Enter the full booking URL starting with https:// and no longer than 512 bytes.",

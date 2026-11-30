@@ -674,15 +674,16 @@ async def booking_qr_page(request: Request, db: AsyncSession = Depends(get_db)):
 
 
 @router.post(BOOKING_QR_PAGE, response_class=HTMLResponse)
-async def generate_booking_qr(request: Request, booking_url: str = Form("")):
+async def generate_booking_qr(request: Request, booking_url: str = Form(""), example: str = Form("")):
     remote = request.client.host if request.client else "unknown"
     if not booking_qr_limiter.allow(remote):
         return booking_qr_html(429, error="Забагато спроб. Спробуйте за хвилину.")
-    url = booking_url.strip()
+    is_example = example == "booking"
+    url = f"{PUBLIC_SITE}/login-demo?view=booking" if is_example else booking_url.strip()
     if not valid_booking_url(url):
         return booking_qr_html(422, error="Вкажіть повну адресу для запису, яка починається з https:// і має до 512 байтів.")
     image = await run_in_threadpool(booking_qr_image, url)
-    return booking_qr_html(booking_url=url, image=image)
+    return booking_qr_html(booking_url=url, image=image, example=is_example)
 
 
 @router.get("/sitemap.xml")
@@ -711,7 +712,7 @@ async def sitemap_xml():
         f'<url><loc>{PUBLIC_SITE}{RETAIL_PAGE}</loc></url>'
         f'<url><loc>{PUBLIC_SITE}{PRODUCT_FEED_PAGE}</loc></url>'
         f'<url><loc>{PUBLIC_SITE}{PRINT_GUIDE_PAGE}</loc></url>'
-        f'<url><loc>{PUBLIC_SITE}{BOOKING_QR_PAGE}</loc></url>'
+        f'<url><loc>{PUBLIC_SITE}{BOOKING_QR_PAGE}</loc><lastmod>2026-11-30</lastmod></url>'
         f'<url><loc>{PUBLIC_SITE}{SALON_COST_PAGE}</loc><lastmod>2026-11-29</lastmod></url>'
         f'<url><loc>{PUBLIC_SITE}{BUSINESS_TOOLS_PAGE}</loc></url></urlset>',
         media_type="application/xml",

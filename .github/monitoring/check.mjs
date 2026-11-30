@@ -115,13 +115,6 @@ try {
   assert.ok(Number(await page.locator("#audit-matches").textContent()) > 0);
   console.log("PASS Cancellation guide and waitlist example");
 
-  stage = "Booking QR tool";
-  await open("/qr-dlia-onlain-zapysu");
-  await page.locator('button[name="example"][value="booking"]').waitFor({ state: "visible" });
-  await page.locator('a[href="/login-demo?view=booking"]').waitFor({ state: "visible" });
-  await page.locator('a[href="/crm-dlia-saloniv#pidkliuchyty-salon"]').waitFor({ state: "visible" });
-  console.log("PASS Booking QR example and customer demo links");
-
   stage = "Salon cost calculator";
   const calculator = "/kalkuliator-sobivartosti-posluhy";
   await page.locator(`a[href="${calculator}"]`).click();
@@ -133,6 +126,13 @@ try {
   await page.locator("#salon-cost-unreachable").waitFor({ state: "visible" });
   await page.locator('a[href="/login-demo"]').waitFor({ state: "visible" });
   console.log("PASS Salon cost calculator and demo link");
+
+  stage = "Booking QR tool";
+  await open("/qr-dlia-onlain-zapysu");
+  await page.locator('button[name="example"][value="booking"]').waitFor({ state: "visible" });
+  await page.locator('a[href="/login-demo?view=booking"]').waitFor({ state: "visible" });
+  await page.locator('a[href="/crm-dlia-saloniv#pidkliuchyty-salon"]').waitFor({ state: "visible" });
+  console.log("PASS Booking QR example and customer demo links");
 } catch (error) {
   console.error(`FAIL ${stage}`);
   if (page?.url().startsWith(site + "/")) {

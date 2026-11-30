@@ -767,6 +767,7 @@ async def login_demo(request: Request, db: AsyncSession = Depends(get_db), view:
     if not existing and not demo_limiter.allow(remote):
         raise HTTPException(429, "Забагато спроб відкрити демо. Спробуйте за хвилину.")
     key = await demo_workspaces.start(existing)
+    await marketing_funnel.capture_visit(request, db)
     campaign = campaign_attribution(request)
     visit = request.session.get(marketing_funnel.VISIT_SESSION_KEY)
     booked_day = request.session.get(DEMO_BOOKING_DAY) if key == existing else None

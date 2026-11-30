@@ -12,6 +12,23 @@ from routers.superadmin import campaign_report, creem_check
 from services import creem, marketing_funnel
 
 
+def test_direct_tagged_demo_records_the_visit_and_demo_once():
+    async def scenario():
+        async with test_app() as (visitor, _, sessions):
+            path = "/login-demo?view=booking&utm_source=youtube&utm_medium=playlist&utm_campaign=salon_walkthroughs"
+            with patch.object(auth.demo_workspaces, "start", return_value="local-marketing-demo"):
+                for _ in range(2):
+                    response = await visitor.get(path, follow_redirects=False)
+                    assert response.status_code == 303
+                    assert response.headers["location"] == auth.DEMO_BOOKING_PATH
+            async with sessions() as db:
+                visit = (await db.scalars(select(CampaignVisit))).one()
+                assert (visit.source, visit.campaign) == ("youtube", "salon_walkthroughs")
+                assert visit.demo_opened_at is not None
+
+    asyncio.run(scenario())
+
+
 def test_funnel_groups_registered_visits_and_counts_only_confirmed_monthly_payments(caplog):
     async def scenario():
         async with test_app() as (visitor, stranger, sessions):

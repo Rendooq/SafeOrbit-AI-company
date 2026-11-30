@@ -18,19 +18,20 @@
   <link rel="icon" href="/static/v2/brand.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/v2/core.css?v=radical-final">
   <link rel="stylesheet" href="/static/v2/home.css?v=conversion2">
-  <link rel="stylesheet" href="/static/v2/salon-guide.css?v=2">
+  <link rel="stylesheet" href="/static/v2/salon-guide.css?v=3">
   <script src="/static/locales/catalog.js?v=complete-locales1" defer></script>
   <script src="/static/locales/studio.js?v=salon-guide2" defer></script>
   <script src="/static/locales/booking-qr.js" defer></script>
   <script src="/static/locales/salon-cost.js" defer></script>
   <script src="/static/locales/widget.js?v=demo-booking" defer></script>
+  <script src="/static/locales/salon-start.js" defer></script>
   <script src="/static/locales/slot-recovery.js?v=1" defer></script>
   <script src="/static/i18n.js?v=entry-language" defer></script>
 </head>
 <body class="marketing-v2 marketing-secondary salon-page">
 <header class="site-nav">
   <a class="brand-v2" href="/"><img src="/static/v2/brand.svg" alt="">SafeOrbit</a>
-  <div class="nav-actions">{% include "partials/language-select.html" %}{% include "partials/theme-toggle.html" %}<a href="/login" class="nav-login">Увійти</a><a href="/register" class="button-v2 dark">Створити акаунт ↗</a></div>
+  <div class="nav-actions">{% include "partials/language-select.html" %}{% include "partials/theme-toggle.html" %}<a href="/login" class="nav-login">Увійти</a><a href="/register?industry=barbershop" class="button-v2 dark">Створити акаунт ↗</a></div>
 </header>
 <main>
   <section class="hero-v2">
@@ -38,8 +39,8 @@
       <h1>CRM для салону краси <span class="hero-chaos">та студії.</span></h1>
       <p>Приймайте онлайн-записи, розподіляйте візити між майстрами та ведіть історію клієнтів в одному просторі.</p>
       <div class="hero-actions">
-        <a class="button-v2 primary" href="/login-demo">Відкрити безкоштовне демо ↗</a>
-        <a class="button-v2 secondary" href="/taryfy#plan-plan1">Переглянути тарифи</a>
+        <a class="button-v2 primary" href="/login-demo?view=booking">Спробувати запис як клієнт</a>
+        <a class="button-v2 secondary" href="#pidkliuchyty-salon">Ціна та підключення</a>
       </div>
       <a class="salon-inline-link" href="#online-booking">Як підключити онлайн-запис</a>
     </div>
@@ -57,7 +58,6 @@
     </ol>
     <p class="salon-setup-note">Посилання для клієнтів доступне в активованому кабінеті. У демо можна зробити запис і перевірити, як він з’явиться в календарі.</p>
     <div class="hero-actions">
-      <a class="button-v2 secondary" href="/login-demo?view=booking">Спробувати запис як клієнт</a>
       <a class="salon-inline-link" href="/qr-dlia-onlain-zapysu">Створити QR-код для запису</a>
       <a class="salon-inline-link" href="/#pidkliuchennia">Як відкрити власний кабінет</a>
     </div>
@@ -81,6 +81,34 @@
       <article><h3>База клієнтів і звіти</h3><p>Зберігайте контакти та історію візитів. Порівнюйте дохід за завершеними записами й завантажуйте звіти у CSV.</p></article>
     </div>
   </section>
+  <section class="feature-section salon-start" id="pidkliuchyty-salon" aria-labelledby="salon-start-title">
+    <div>
+      <h2 id="salon-start-title">Підключіть онлайн-запис для свого салону</h2>
+      <div class="salon-plan-price">
+        <span translate="no">Business</span>
+        <strong translate="no">€{{ "%.2f"|format(business_monthly / 100) }}</strong>
+        <span>на місяць</span>
+      </div>
+      <p>Без разової плати за підключення. Податки відображаються в Creem.</p>
+      <div class="hero-actions">
+        {% if business_available %}<a class="button-v2 primary" href="/register?industry=barbershop">Створити акаунт без оплати</a>{% endif %}
+        <a class="salon-inline-link" href="/taryfy#plan-plan1">Переглянути тарифи</a>
+      </div>
+    </div>
+    <div class="salon-start-details">
+      <h3>Як відкрити робочий кабінет</h3>
+      <ol>
+        <li>Створіть акаунт для салону й оберіть Business.</li>
+        <li>У кабінеті завантажте підписані NDA й договір. Оплата проходить через Creem.</li>
+        <li>Після підтвердження оплати й перевірки документів додайте свої послуги та майстрів і відкрийте посилання на запис.</li>
+      </ol>
+      <div class="salon-start-links">
+        <a class="salon-inline-link" href="{{ business_terms }}">Переглянути договір</a>
+        <a class="salon-inline-link" href="/static/nda.pdf">Переглянути NDA</a>
+        <a class="salon-inline-link" href="mailto:{{ support_email }}">Запитати про підключення</a>
+      </div>
+    </div>
+  </section>
   <section class="feature-section">
     <div class="section-top"><h2>Які вікна ще можна заповнити?</h2></div>
     <p>Перевірте, де в розкладі поміститься ще один візит і кому зі списку очікування підійде час після скасування.</p>
@@ -91,7 +119,7 @@
   <section class="cta-section">
     <h2>Спробуйте на прикладі свого робочого дня</h2>
     <a href="/login-demo" class="button-v2 primary">Відкрити демо ↗</a>
-    <p>Для власного робочого простору <a href="/register">створіть акаунт без оплати</a> або <a href="/taryfy">перегляньте тарифи</a>.</p>
+    <p>Для власного робочого простору <a href="/register?industry=barbershop">створіть акаунт без оплати</a> або <a href="/taryfy">перегляньте тарифи</a>.</p>
   </section>
   <section class="feature-section">
     <div class="section-top"><h2>Шаблон журналу записів</h2>

@@ -476,8 +476,12 @@ async def salon_landing(request: Request = None, db: AsyncSession = Depends(get_
             return RedirectResponse(f"{SALON_PAGE}?{urlencode(params)}", status_code=302)
     await marketing_funnel.capture_visit(request, db)
     campaign_attribution(request)
+    billing = await db.get(GlobalPaymentSettings, 1)
     return HTMLResponse(render_template(
         "marketing/salons.html", canonical=PUBLIC_SITE + SALON_PAGE, public_site=PUBLIC_SITE,
+        business_monthly=creem.PLAN_PRICES["plan1"][1][1],
+        business_available=(billing is None or billing.is_plan1_active) and bool(creem.charges("plan1")),
+        business_terms=creem.agreement_path("plan1"), support_email=PUBLIC_SUPPORT_EMAIL,
     ))
 
 
@@ -689,7 +693,7 @@ async def sitemap_xml():
         f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
         f'xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">'
         f'<url><loc>{PUBLIC_SITE}/</loc></url>'
-        f'<url><loc>{PUBLIC_SITE}{SALON_PAGE}</loc><lastmod>2026-11-29</lastmod></url>'
+        f'<url><loc>{PUBLIC_SITE}{SALON_PAGE}</loc><lastmod>2026-11-30</lastmod></url>'
         f'<url><loc>{PUBLIC_SITE}{BOOKING_VIDEO_PAGE}</loc><lastmod>2026-11-29</lastmod><video:video>'
         f'<video:thumbnail_loc>{xml_escape(video["thumbnailUrl"])}</video:thumbnail_loc>'
         f'<video:title>{xml_escape(video["name"])}</video:title>'

@@ -19,9 +19,25 @@
 .salon-video p { margin-block: .85rem 1.4rem; max-width: 39rem; }
 .salon-video h2 { scroll-margin-top: 5rem; }
 .salon-video video { display: block; width: 100%; max-width: 270px; aspect-ratio: 9 / 16; border: 1px solid var(--ui-border); border-radius: 18px; background: #121121; }
+.salon-start {
+  display: grid; grid-template-columns: minmax(0,1fr) minmax(0,.85fr);
+  gap: 1.5rem clamp(1rem,5vw,4rem); align-items: start;
+}
+.salon-start h2 { margin-bottom: 1rem; }
+.salon-plan-price { display: flex; flex-wrap: wrap; gap: .55rem; align-items: baseline; }
+.salon-plan-price strong { font-size: 2rem; }
+.salon-plan-price span, .salon-start p { color: var(--ui-muted); }
+.salon-start-details {
+  padding: clamp(.9rem,2vw,1.5rem);
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+}
+.salon-start-details ol { display: grid; gap: .6rem; padding-inline-start: 1.2rem; }
+.salon-start-links { display: flex; flex-wrap: wrap; gap: .45rem 1rem; }
 @media (max-width: 800px) {
   .salon-page .hero-v2 { gap: 24px; }
   .salon-setup ol { grid-template-columns: 1fr; }
+  .salon-start { grid-template-columns: minmax(0,1fr); }
 }
 @media (max-width: 600px) {
   .salon-video { grid-template-columns: 1fr; }

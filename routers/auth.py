@@ -644,7 +644,7 @@ booking_qr_limiter = AttemptLimiter(limit=15)
 
 def booking_qr_html(status=200, **context):
     return HTMLResponse(render_template(
-        "platform/booking-qr.html", canonical=PUBLIC_SITE + BOOKING_QR_PAGE, **context,
+        "platform/booking-qr.html", canonical=PUBLIC_SITE + BOOKING_QR_PAGE, public_site=PUBLIC_SITE, **context,
     ), status_code=status)
 
 

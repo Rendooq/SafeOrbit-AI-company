@@ -7,6 +7,7 @@ SafeOrbit допомагає салонам краси, барбершопам �
 - [Спробувати онлайн-запис очима клієнта](https://safeorbit.com.pl/video-onlain-zapys?utm_source=referral&utm_medium=github&utm_campaign=readme_booking)
 - [Переглянути тарифи](https://safeorbit.com.pl/taryfy)
 - [Завантажити безкоштовний журнал записів в Excel](https://safeorbit.com.pl/shablon-zhurnalu-zapysiv)
+- [Створити QR-код для запису й роздрукувати картку](https://safeorbit.com.pl/qr-dlia-onlain-zapysu?utm_source=referral&utm_medium=github&utm_campaign=readme_booking_qr)
 - [Розрахувати собівартість послуги й точку окупності](https://safeorbit.com.pl/kalkuliator-sobivartosti-posluhy?utm_source=referral&utm_medium=github&utm_campaign=readme_salon_cost)
 
 ## Local development (PowerShell)

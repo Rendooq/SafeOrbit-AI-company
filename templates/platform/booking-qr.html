@@ -13,8 +13,8 @@
   {% if image %}<meta name="robots" content="noindex">{% endif %}
 {% endblock %}
 {% block surface %}booking-qr-page{% endblock %}
-{% block styles %}<link rel="stylesheet" href="/static/v2/booking-qr.css">{% endblock %}
-{% block locale_assets %}<script defer src="/static/locales/booking-qr.js"></script><script defer src="/static/v2/booking-qr.js"></script>{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/v2/booking-qr.css?v=card-name">{% endblock %}
+{% block locale_assets %}<script defer src="/static/locales/booking-qr.js?v=card-name"></script><script defer src="/static/v2/booking-qr.js?v=card-name"></script>{% endblock %}
 {% block layout %}narrow-frame{% endblock %}
 {% block links %}<a href="/crm-dlia-saloniv">CRM для салонів</a><a href="/taryfy#plan-plan1">Тарифи</a>{% endblock %}
 {% block content %}
@@ -39,7 +39,13 @@
     </section>
     {% if image %}
     <section class="platform-panel" id="booking-qr-result" aria-labelledby="booking-qr-title">
+      {% if not example %}
+      <label class="qr-card-editor" for="booking-qr-name" hidden>Назва салону на картці (необов’язково)
+        <input id="booking-qr-name" type="text" autocomplete="off" maxlength="60" dir="auto">
+      </label>
+      {% endif %}
       <div class="qr-print-card">
+        <p id="booking-qr-card-name" class="qr-card-name" dir="auto" translate="no" hidden></p>
         <h2 id="booking-qr-title">Запишіться онлайн</h2>
         <p>Відскануйте код камерою телефона.</p>
         {% if example %}<p>Ця картка відкриває демонстраційний запис SafeOrbit.</p>{% endif %}

@@ -1,4 +1,6 @@
 .qr-form .fine { margin: .85rem 0 0; }
+.qr-card-editor:not([hidden]) { margin-bottom: 12px; }
+.platform .qr-card-editor[hidden] { display: none; }
 .qr-print-card {
   padding: 22px 12px;
   text-align: center;
@@ -7,6 +9,7 @@
   border-radius: 12px;
 }
 .platform .qr-print-card h2 { color: #181529; }
+.qr-card-name { margin: 0 0 .4rem; font-weight: 700; overflow-wrap: anywhere; }
 .qr-print-card img { display: block; width: min(100%, 240px); height: auto; margin: 0 auto; }
 @media print {
   @page { margin: 14mm; }
@@ -14,6 +17,7 @@
   .booking-qr-page .page-intro,
   .booking-qr-page .qr-form,
   .booking-qr-page .qr-next,
+  .booking-qr-page .qr-card-editor,
   .booking-qr-page .qr-result-actions { display: none !important; }
   .booking-qr-page #booking-qr-result { border: 0; padding: 0; }
   .booking-qr-page .qr-print-card { break-inside: avoid; }

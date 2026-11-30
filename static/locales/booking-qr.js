@@ -41,6 +41,12 @@ Object.assign(window.SafeOrbitLocaleCatalog ||= {}, {
     "pl": "Zarezerwuj wizytę online",
     "zh": "在线预约"
   },
+  "Назва салону на картці (необов’язково)": {
+    "en": "Salon name on the sign (optional)",
+    "ru": "Название салона на табличке (необязательно)",
+    "pl": "Nazwa salonu na tabliczce (opcjonalnie)",
+    "zh": "提示卡上的沙龙名称（选填）"
+  },
   "Як зробити й перевірити QR-код — відео українською (29 с)": {
     "en": "How to make and check a QR code — video in Ukrainian (29 sec)",
     "ru": "Как создать и проверить QR-код — видео на украинском (29 с)",

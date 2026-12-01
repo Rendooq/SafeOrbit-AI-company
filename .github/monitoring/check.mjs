@@ -133,6 +133,13 @@ try {
   await page.locator('a[href="/login-demo?view=booking"]').waitFor({ state: "visible" });
   await page.locator('a[href="/crm-dlia-saloniv#pidkliuchyty-salon"]').waitFor({ state: "visible" });
   console.log("PASS Booking QR example and customer demo links");
+
+  stage = "Direct booking demo";
+  await open("/login-demo?view=booking");
+  assert.equal(new URL(page.url()).pathname, "/widget/demo");
+  await page.locator('select[name="service"]').waitFor({ state: "visible" });
+  await page.getByRole("button", { name: /Підтвердити запис/ }).waitFor({ state: "visible" });
+  console.log("PASS Direct booking link opens the demo form");
 } catch (error) {
   console.error(`FAIL ${stage}`);
   if (page?.url().startsWith(site + "/")) {

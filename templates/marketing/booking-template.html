@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="/static/v2/booking-template.css?v=2">
   <script src="/static/v2/booking-template.js?v=1" defer></script>
   <script defer src="/static/locales/catalog.js?v=complete-locales1"></script>
-  <script defer src="/static/locales/booking-template.js?v=1"></script>
+  <script defer src="/static/locales/booking-template.js?v=2"></script>
   <script defer src="/static/i18n.js?v=complete-locales1"></script>
 </head>
 <body class="studio-home booking-resource">
@@ -38,7 +38,7 @@
           <button id="print-journal" class="action action-ink" type="button" hidden>Роздрукувати бланк</button>
         </div>
         <noscript><p>Для друку відкрийте меню браузера та оберіть «Друк».</p></noscript>
-        <a href="/login-demo" class="text-action">Відкрити безкоштовне демо <span aria-hidden="true">→</span></a>
+        <a href="/login-demo?view=booking" class="text-action">Спробувати запис як клієнт <span aria-hidden="true">→</span></a>
       </section>
       <section class="paper-journal" aria-labelledby="paper-title">
         <h2 id="paper-title">Записи на день</h2>
@@ -68,9 +68,9 @@
       </section>
       <section aria-labelledby="try-crm">
         <h2 id="try-crm">Коли команді потрібен спільний календар</h2>
-        <p>У SafeOrbit клієнт записується за посиланням, а команда одразу бачить візит у календарі. Спробуйте створити візит і перевірити звіт у демо.</p>
+        <p>Відкрийте демозапис, оберіть послугу й вільний час. Після підтвердження відкрийте календар і знайдіть свій візит у графіку майстра. Демо доступне без реєстрації.</p>
         <div class="resource-actions">
-          <a href="/login-demo" class="text-action">Відкрити безкоштовне демо <span aria-hidden="true">→</span></a>
+          <a href="/login-demo" class="text-action">Відкрити календар демо <span aria-hidden="true">→</span></a>
           <a href="/taryfy" class="text-action">Переглянути тарифи <span aria-hidden="true">→</span></a>
         </div>
       </section>

@@ -23,6 +23,24 @@ Object.assign(window.SafeOrbitLocaleCatalog ||= {}, {
     "pl": "Pobierz szablon Excel",
     "zh": "下载 Excel 模板"
   },
+  "Спробувати запис як клієнт": {
+    "en": "Try booking as a customer",
+    "ru": "Попробовать запись от лица клиента",
+    "pl": "Wypróbuj rezerwację jako klient",
+    "zh": "以客户身份体验预约"
+  },
+  "Відкрийте демозапис, оберіть послугу й вільний час. Після підтвердження відкрийте календар і знайдіть свій візит у графіку майстра. Демо доступне без реєстрації.": {
+    "en": "Open the booking demo and choose a service and time. Once confirmed, open the calendar and find your appointment in the stylist’s schedule. You can try it without signing up.",
+    "ru": "Откройте демозапись, выберите услугу и свободное время. После подтверждения откройте календарь и найдите свой визит в расписании мастера. Демо доступно без регистрации.",
+    "pl": "Otwórz demo rezerwacji i wybierz usługę oraz wolny termin. Po potwierdzeniu otwórz kalendarz i znajdź wizytę w grafiku specjalisty. Demo jest dostępne bez rejestracji.",
+    "zh": "打开预约演示，选择服务和空闲时间。确认后打开日历，在技师日程中找到自己的预约。无需注册即可体验。"
+  },
+  "Відкрити календар демо": {
+    "en": "Open the demo calendar",
+    "ru": "Открыть календарь демо",
+    "pl": "Otwórz kalendarz demonstracyjny",
+    "zh": "打开演示日历"
+  },
   "Приклад перевірки накладок": {
     "en": "Example of a booking overlap",
     "ru": "Пример проверки накладок",

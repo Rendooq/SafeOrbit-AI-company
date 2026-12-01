@@ -4,12 +4,29 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from sqlalchemy import select
+from starlette.requests import Request
 from test_platform import post, test_app
 
 from models import Business, CampaignVisit, CreemPayment
 from routers import auth
 from routers.superadmin import campaign_report, creem_check
 from services import creem, marketing_funnel
+from services.demo_workspace import demo_client_key
+
+
+def test_demo_uses_render_appended_ip_and_falls_back_to_peer(monkeypatch):
+    def request(forwarded):
+        return Request({"type": "http", "client": ("192.0.2.1", 8443), "headers": [
+            (b"x-forwarded-for", value) for value in forwarded
+        ]})
+
+    monkeypatch.setenv("RENDER", "true")
+    assert demo_client_key(request([b"192.0.2.99, 198.51.100.1"])) == "198.51.100.1"
+    assert demo_client_key(request([b"192.0.2.99", b"2001:db8::2"])) == "2001:db8::2"
+    assert demo_client_key(request([b"invalid"])) == "192.0.2.1"
+    assert demo_client_key(request([])) == "192.0.2.1"
+    monkeypatch.delenv("RENDER", raising=False)
+    assert demo_client_key(request([b"198.51.100.1"])) == "192.0.2.1"
 
 
 def test_direct_tagged_demo_records_the_visit_and_demo_once():

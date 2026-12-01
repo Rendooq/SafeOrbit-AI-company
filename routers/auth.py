@@ -27,7 +27,7 @@ from database import get_db
 from models import ActivationDocument, Business, CreemPayment, GlobalPaymentSettings, User
 from models_platform import CreemTermsAcceptance
 from utils.security import hash_password, verify_password
-from services.demo_workspace import DEMO_BOOKING_DAY, DEMO_BOOKING_PATH, DEMO_SESSION_KEY, demo_workspaces
+from services.demo_workspace import DEMO_BOOKING_DAY, DEMO_BOOKING_PATH, DEMO_SESSION_KEY, demo_client_key, demo_workspaces
 from services import creem, marketing_funnel, phone_auth, workspace_tools
 from services.creem_billing import accepted_offer, record_paid_checkout
 from services.workspace_catalog import INDUSTRIES, MODULES, PLAN_NAMES, allowed_modules, industry_plan
@@ -763,8 +763,7 @@ demo_limiter = AttemptLimiter(limit=6)
 @router.get("/login-demo")
 async def login_demo(request: Request, db: AsyncSession = Depends(get_db), view: str = ""):
     existing = request.session.get(DEMO_SESSION_KEY)
-    remote = request.client.host if request.client else "unknown"
-    if not existing and not demo_limiter.allow(remote):
+    if not existing and not demo_limiter.allow(demo_client_key(request)):
         raise HTTPException(429, "Забагато спроб відкрити демо. Спробуйте за хвилину.")
     key = await demo_workspaces.start(existing)
     await marketing_funnel.capture_visit(request, db)

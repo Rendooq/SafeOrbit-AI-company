@@ -1,8 +1,10 @@
 """Isolated, short-lived copies of the CRM for prospective customers."""
 
 import asyncio
+import os
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
+from ipaddress import ip_address
 from secrets import token_urlsafe
 from time import monotonic
 
@@ -30,6 +32,18 @@ WRITE_ROUTES = {
     "/admin/add-product", "/admin/delete-product", "/admin/add-appointment", "/admin/update-appointment", "/admin/delete-appointment",
     "/admin/api/update-appointment-time", "/admin/update-customer", "/admin/toggle-client-block",
 }
+
+
+def demo_client_key(request):
+    if os.getenv("RENDER") == "true":
+        forwarded = request.headers.getlist("x-forwarded-for")
+        if forwarded:
+            # Render appends the visitor address to the forwarding chain.
+            try:
+                return str(ip_address(forwarded[-1].rsplit(",", 1)[-1].strip()))
+            except ValueError:
+                pass
+    return request.client.host if request.client else "unknown"
 
 
 class Workspace:

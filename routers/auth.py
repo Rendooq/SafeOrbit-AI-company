@@ -24,10 +24,10 @@ from sqlalchemy.orm import joinedload
 
 from config import SUPERADMIN_TG_BOT_TOKEN, SUPERADMIN_TG_CHAT_ID, UA_TZ
 from database import get_db
-from models import ActivationDocument, Business, CreemPayment, GlobalPaymentSettings, User
+from models import ActivationDocument, Business, CampaignVisit, CreemPayment, GlobalPaymentSettings, User
 from models_platform import CreemTermsAcceptance
 from utils.security import hash_password, verify_password
-from services.demo_workspace import DEMO_BOOKING_DAY, DEMO_BOOKING_PATH, DEMO_SESSION_KEY, demo_client_key, demo_workspaces
+from services.demo_workspace import DEMO_BOOKING_DAY, DEMO_BOOKING_ID, DEMO_BOOKING_PATH, DEMO_SESSION_KEY, demo_client_key, demo_workspaces
 from services import creem, marketing_funnel, phone_auth, workspace_tools
 from services.creem_billing import accepted_offer, record_paid_checkout
 from services.workspace_catalog import INDUSTRIES, MODULES, PLAN_NAMES, allowed_modules, industry_plan
@@ -82,7 +82,8 @@ def campaign_attribution(request: Request | None) -> dict[str, str]:
 
 @router.get("/register", response_class=HTMLResponse)
 async def register_page(request: Request, db: AsyncSession = Depends(get_db)):
-    await marketing_funnel.capture_visit(request, db)
+    await marketing_funnel.capture_visit(request, db, include_unattributed=True)
+    await marketing_funnel.record_step(request, db, CampaignVisit.signup_opened_at)
     settings = await db.get(GlobalPaymentSettings, 1)
     plan1_active = settings.is_plan1_active if settings else True
     plan2_active = settings.is_plan2_active if settings else True
@@ -120,6 +121,7 @@ async def send_registration_code(request: Request, phone: str = Form(""), db: As
         await phone_auth.issue(request, db, phone_auth.SIGNUP_BUSINESS, phone[:40])
     except phone_auth.ChallengeError as error:
         status, message = error.status, str(error)
+        await marketing_funnel.record_signup_error(request, db, "sms_delivery")
     if request.headers.get("accept") == "application/json":
         return JSONResponse({"message": message}, status_code=status)
     if status == 200:
@@ -127,28 +129,42 @@ async def send_registration_code(request: Request, phone: str = Form(""), db: As
     return HTMLResponse(render_template("auth/sms.html", mode="register-phone", error=message), status_code=status)
 
 
+@router.post("/register/progress", status_code=204)
+async def registration_progress(request: Request, step: str = Form(""), db: AsyncSession = Depends(get_db)):
+    if step == "options":
+        await marketing_funnel.record_step(request, db, CampaignVisit.signup_options_at)
+    elif step in {"browser_fields", "browser_sms", "browser_terms"}:
+        await marketing_funnel.record_signup_error(request, db, step)
+    return Response(status_code=204)
+
+
 @router.post("/register")
 async def register_post(request: Request, background_tasks: BackgroundTasks, name: str = Form(...), phone: str = Form(...), password: str = Form(...), type: str = Form(...), retail_subcategory: str = Form(None), payment_country: str = Form("ua"), plan_type: str = Form("plan1"), terms_accepted: str = Form(""), applied_promo: Optional[str] = Form(None), utm_source: Optional[str] = Form(None), utm_medium: Optional[str] = Form(None), utm_campaign: Optional[str] = Form(None), receipt: Optional[UploadFile] = File(None), nda_file: Optional[UploadFile] = File(None), contract_file: Optional[UploadFile] = File(None), db: AsyncSession = Depends(get_db), registration_flow: Annotated[str, Form()] = "", sms_code: Annotated[str, Form()] = ""):
+    async def registration_error(reason):
+        await marketing_funnel.record_signup_error(request, db, reason)
+        return RedirectResponse(f"/register?error={reason}", status_code=303)
+
+    await marketing_funnel.record_step(request, db, CampaignVisit.signup_submitted_at)
     remote = request.client.host if request.client else "unknown"
     if not registration_limiter.allow(remote):
-        return RedirectResponse("/register?error=rate", status_code=303)
+        return await registration_error("rate")
     name, phone = name.strip(), normalize_username(phone)
     sms_required = phone_auth.enabled()
     phone = phone_auth.normalize_phone(phone) if sms_required else phone
     if not name or len(name) > 160 or not re.fullmatch(r"\+?[0-9]{7,15}", phone) or len(password) < 8 or len(password) > 1024 or type not in INDUSTRIES:
-        return RedirectResponse("/register?error=fields", status_code=303)
+        return await registration_error("fields")
     if terms_accepted != "yes":
-        return RedirectResponse("/register?error=terms", status_code=303)
+        return await registration_error("terms")
     if not sms_required and await db.scalar(select(User.id).where(User.username == phone)):
-        return RedirectResponse("/register?error=exists", status_code=303)
+        return await registration_error("exists")
     settings = await db.scalar(select(GlobalPaymentSettings).where(GlobalPaymentSettings.id == 1))
     if plan_type not in creem.PLAN_PRICES:
-        return RedirectResponse("/register?error=plan", status_code=303)
+        return await registration_error("plan")
     if registration_flow == "access":
         plan_type = industry_plan(type, plan_type)
     if ((registration_flow != "access" and plan_type not in {"plan1", "plan2"})
             or (settings and plan_type in {"plan1", "plan2"} and not getattr(settings, f"is_{plan_type}_active"))):
-        return RedirectResponse("/register?error=plan", status_code=303)
+        return await registration_error("plan")
     total_discount = 0
     promo_duration = 0
     promo_applied = False
@@ -194,21 +210,21 @@ async def register_post(request: Request, background_tasks: BackgroundTasks, nam
     online = free_signup or payment_country == "creem"
     charges = creem.charges(plan_type) if online else ()
     if online and not free_signup and (not charges or total_discount or applied_promo):
-        return RedirectResponse("/register?error=plan", status_code=303)
+        return await registration_error("plan")
     if not free_signup and (not nda_file or not contract_file):
-        return RedirectResponse("/register?error=file", status_code=303)
+        return await registration_error("file")
     if not online and (not receipt or not receipt.filename):
-        return RedirectResponse("/register?error=file", status_code=303)
+        return await registration_error("file")
     if sms_required:
         try:
             await phone_auth.consume(request, db, phone_auth.SIGNUP_BUSINESS, sms_code.strip(), expected_phone=phone)
         except phone_auth.ChallengeError:
-            return RedirectResponse("/register?error=sms", status_code=303)
+            return await registration_error("sms")
         aliases = {phone, phone[1:]}
         if phone.startswith("+380"):
             aliases.add(phone[3:])
         if await db.scalar(select(User.id).where(User.username.in_(aliases)).limit(1)):
-            return RedirectResponse("/register?error=exists", status_code=303)
+            return await registration_error("exists")
     billing_country = "creem" if online else ("us" if payment_country == "us" else "ua")
     uploads = [] if free_signup else [(nda_file, "documents"), (contract_file, "documents")]
     if not online:
@@ -219,9 +235,11 @@ async def register_post(request: Request, background_tasks: BackgroundTasks, nam
             saved.append(await save_document(upload, directory))
     except ValueError:
         await remove_documents(saved)
-        return RedirectResponse("/register?error=file", status_code=303)
+        return await registration_error("file")
     except Exception:
         await remove_documents(saved)
+        await db.rollback()
+        await marketing_funnel.record_signup_error(request, db, "system")
         raise
     links = [f"/{path.relative_to(ROOT).as_posix()}" for path in saved]
     nda_url, contract_url, receipt_url = (links + [None] * 3)[:3]
@@ -229,6 +247,8 @@ async def register_post(request: Request, background_tasks: BackgroundTasks, nam
         password_hash = await run_in_threadpool(hash_password, password)
     except Exception:
         await remove_documents(saved)
+        await db.rollback()
+        await marketing_funnel.record_signup_error(request, db, "system")
         raise
     nb = Business(name=name, type=type, retail_subcategory=retail_subcategory if type == 'retail' else None, billing_country=billing_country, plan_type=plan_type, contract_url=contract_url, nda_url=nda_url, is_active=False, payment_status="pending", receipt_url=receipt_url, subscription_discount=0 if free_signup else total_discount, discount_ends_at=None if free_signup else discount_ends_at, utm_source=utm_source, utm_medium=utm_medium, utm_campaign=utm_campaign)
     try:
@@ -242,10 +262,11 @@ async def register_post(request: Request, background_tasks: BackgroundTasks, nam
     except IntegrityError:
         await db.rollback()
         await remove_documents(saved)
-        return RedirectResponse("/register?error=exists", status_code=303)
+        return await registration_error("exists")
     except Exception:
         await db.rollback()
         await remove_documents(saved)
+        await marketing_funnel.record_signup_error(request, db, "system")
         raise
     business_id = nb.id
     await marketing_funnel.link_registration(request, business_id, db)
@@ -766,16 +787,16 @@ async def login_demo(request: Request, db: AsyncSession = Depends(get_db), view:
     if not existing and not demo_limiter.allow(demo_client_key(request)):
         raise HTTPException(429, "Забагато спроб відкрити демо. Спробуйте за хвилину.")
     key = await demo_workspaces.start(existing)
-    await marketing_funnel.capture_visit(request, db)
+    await marketing_funnel.capture_visit(request, db, include_unattributed=True)
     campaign = campaign_attribution(request)
     visit = request.session.get(marketing_funnel.VISIT_SESSION_KEY)
-    booked_day = request.session.get(DEMO_BOOKING_DAY) if key == existing else None
+    booking = {field: request.session[field] for field in (DEMO_BOOKING_DAY, DEMO_BOOKING_ID)
+               if key == existing and field in request.session}
     request.session.clear()
     request.session[DEMO_SESSION_KEY] = key
     if campaign:
         request.session[CAMPAIGN_SESSION_KEY] = campaign
-    if booked_day:
-        request.session[DEMO_BOOKING_DAY] = booked_day
+    request.session.update(booking)
     if visit:
         await marketing_funnel.record_demo_open(visit, db)
         request.session[marketing_funnel.VISIT_SESSION_KEY] = visit

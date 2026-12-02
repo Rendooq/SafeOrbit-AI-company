@@ -5,10 +5,10 @@ import re
 from urllib.parse import urlsplit
 from uuid import uuid4
 
-from sqlalchemy import case, exists, func, select, update
+from sqlalchemy import case, exists, func, insert, literal, select, update
 from sqlalchemy.exc import SQLAlchemyError
 
-from models import Business, CampaignVisit, CreemPayment
+from models import Business, CampaignSignupError, CampaignVisit, CreemPayment
 from utils.auth import AttemptLimiter
 
 
@@ -41,6 +41,22 @@ SEARCH_SOURCES = {
     "search.brave.com": "brave",
 }
 VISIT_SESSION_KEY = "campaign_visit"
+INTERNAL_SOURCE = "internal"
+UNATTRIBUTED_SOURCE = "direct"
+SIGNUP_ERRORS = {
+    "browser_fields": "Поля бізнесу або акаунта",
+    "browser_sms": "Поле коду SMS",
+    "browser_terms": "Згода з умовами у формі",
+    "fields": "Перевірка даних на сервері",
+    "terms": "Згода з умовами на сервері",
+    "exists": "Акаунт уже існує",
+    "plan": "Недоступний тариф",
+    "file": "Документи",
+    "sms": "Перевірка коду SMS",
+    "sms_delivery": "Надсилання коду SMS",
+    "rate": "Ліміт спроб",
+    "system": "Помилка сервера",
+}
 _TAG = re.compile(r"[a-z0-9][a-z0-9_-]{0,47}")
 _TOKEN = re.compile(r"[a-f0-9]{32}")
 _PREVIEW = re.compile(r"bot\b|crawler|spider|facebookexternalhit|slack-imgproxy|headless|preview", re.I)
@@ -78,7 +94,7 @@ def campaign_tags(request) -> dict[str, str]:
     return tags
 
 
-async def capture_visit(request, db):
+async def capture_visit(request, db, *, include_unattributed=False):
     if request is None or "session" not in request.scope:
         return
     if request.method != "GET" or request.url.path not in LANDINGS:
@@ -88,14 +104,17 @@ async def capture_visit(request, db):
         return
     tags = campaign_tags(request)
     source = tags.get("utm_source", "").lower()
-    if source not in SOURCES:
-        return
-    campaign = tags.get("utm_campaign", "").lower()
-    campaign = campaign if _TAG.fullmatch(campaign) else ""
     moment = utc_now()
-    session = request.session
+    previous = request.session.get(VISIT_SESSION_KEY)
+    if source not in SOURCES and source != INTERNAL_SOURCE:
+        if not include_unattributed or recent_visit_id(request):
+            return
+        source = UNATTRIBUTED_SOURCE
+    if source != INTERNAL_SOURCE and recent_visit_id(request) and previous["identity"][0] == INTERNAL_SOURCE:
+        return
+    campaign = tags.get("utm_campaign", "").lower() if source != UNATTRIBUTED_SOURCE else ""
+    campaign = campaign if _TAG.fullmatch(campaign) else ""
     identity = [source, campaign, moment.date().isoformat()]
-    previous = session.get(VISIT_SESSION_KEY)
     if isinstance(previous, dict) and previous.get("identity") == identity:
         return
     if not _VISITS.allow(request.client.host if request.client else "unknown"):
@@ -108,7 +127,7 @@ async def capture_visit(request, db):
         await db.rollback()
         logger.warning("Could not record campaign visit")
         return
-    session[VISIT_SESSION_KEY] = {"id": visit_id, "identity": identity}
+    request.session[VISIT_SESSION_KEY] = {"id": visit_id, "identity": identity}
     logger.info("Campaign visit recorded: source=%s campaign=%s user_navigation=%s", source,
                 campaign or "unspecified", request.headers.get("sec-fetch-user") == "?1")
 
@@ -135,6 +154,53 @@ async def record_demo_open(visit, db):
         logger.info("Campaign demo opened: source=%s campaign=%s", updated.source, updated.campaign or "unspecified")
 
 
+def recent_visit_id(request):
+    visit = request.scope.get("session", {}).get(VISIT_SESSION_KEY)
+    if not isinstance(visit, dict):
+        return None
+    visit_id = visit.get("id", "")
+    if not isinstance(visit_id, str) or not _TOKEN.fullmatch(visit_id):
+        return None
+    try:
+        day = datetime.fromisoformat(visit["identity"][2])
+    except (KeyError, IndexError, TypeError, ValueError):
+        return None
+    return visit_id if day.date() >= utc_now().date() - timedelta(days=30) else None
+
+
+async def record_step(request, db, field):
+    visit_id = recent_visit_id(request)
+    if visit_id is None:
+        return
+    try:
+        await db.execute(update(CampaignVisit).where(
+            CampaignVisit.id == visit_id, field.is_(None),
+        ).values({field: utc_now()}))
+        await db.commit()
+    except SQLAlchemyError:
+        await db.rollback()
+        logger.warning("Could not record campaign step")
+
+
+async def record_signup_error(request, db, reason):
+    visit_id = recent_visit_id(request)
+    if visit_id is None or reason not in SIGNUP_ERRORS:
+        return
+    already_reported = exists(select(1).where(
+        CampaignSignupError.visit_id == visit_id, CampaignSignupError.reason == reason,
+    ))
+    try:
+        await db.execute(insert(CampaignSignupError).from_select(
+            ["visit_id", "reason"], select(CampaignVisit.id, literal(reason)).where(
+                CampaignVisit.id == visit_id, ~already_reported,
+            ),
+        ))
+        await db.commit()
+    except SQLAlchemyError:
+        await db.rollback()
+        logger.warning("Could not record campaign signup error")
+
+
 async def link_registration(request, business_id: int, db):
     reference = request.scope.get("session", {}).get(VISIT_SESSION_KEY)
     visit_id = reference.get("id", "") if isinstance(reference, dict) else ""
@@ -151,20 +217,41 @@ async def link_registration(request, business_id: int, db):
         logger.warning("Could not link registration to campaign visit")
 
 
-async def report(db, days: int):
+def report_scope(days, internal):
+    source = CampaignVisit.source == INTERNAL_SOURCE if internal else CampaignVisit.source != INTERNAL_SOURCE
+    return CampaignVisit.visited_at >= utc_now() - timedelta(days=days), source
+
+
+async def report(db, days: int, *, internal=False):
     checkout = exists(select(1).where(CreemPayment.business_id == Business.id, CreemPayment.checkout_id.is_not(None)))
     paid = exists(select(1).where(CreemPayment.business_id == Business.id, CreemPayment.recurring.is_(True),
                                   CreemPayment.paid.is_(True)))
     counts = await db.execute(
         select(
             CampaignVisit.source, CampaignVisit.campaign,
-            func.count(CampaignVisit.id), func.count(CampaignVisit.demo_opened_at), func.count(Business.id),
+            func.count(CampaignVisit.id), func.count(CampaignVisit.demo_opened_at),
+            func.count(CampaignVisit.demo_booked_at), func.count(CampaignVisit.signup_opened_at),
+            func.count(CampaignVisit.signup_options_at), func.count(CampaignVisit.signup_submitted_at),
+            func.count(Business.id),
             func.sum(case((checkout, 1), else_=0)), func.sum(case((paid, 1), else_=0)),
         )
         .outerjoin(Business, Business.id == CampaignVisit.business_id)
-        .where(CampaignVisit.visited_at >= utc_now() - timedelta(days=days))
+        .where(*report_scope(days, internal))
         .group_by(CampaignVisit.source, CampaignVisit.campaign)
         .order_by(func.count(CampaignVisit.id).desc(), CampaignVisit.source, CampaignVisit.campaign)
     )
     rows = counts.all()
-    return rows, [sum(row[column] or 0 for row in rows) for column in range(2, 7)]
+    return rows, [sum(row[column] or 0 for row in rows) for column in range(2, 11)]
+
+
+async def signup_errors(db, days, *, internal=False):
+    count = func.count()
+    result = await db.execute(
+        select(CampaignVisit.source, CampaignVisit.campaign, CampaignSignupError.reason, count)
+        .join(CampaignVisit, CampaignVisit.id == CampaignSignupError.visit_id)
+        .where(*report_scope(days, internal))
+        .group_by(CampaignVisit.source, CampaignVisit.campaign, CampaignSignupError.reason)
+        .order_by(count.desc(), CampaignVisit.source, CampaignVisit.campaign, CampaignSignupError.reason)
+    )
+    return [(source, campaign, SIGNUP_ERRORS.get(reason, reason), hits)
+            for source, campaign, reason, hits in result]

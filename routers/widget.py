@@ -11,9 +11,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import LABELS, UA_TZ
 from database import get_db
-from models import ActionLog, Appointment, Business, Customer, Master, Service, Integration
+from models import ActionLog, Appointment, Business, CampaignVisit, Customer, Master, Service, Integration
+from services import marketing_funnel
 from services.demo_workspace import (
-    DEMO_BOOKING_DAY, DEMO_BOOKING_PATH, DEMO_BOOKING_START, DEMO_BUSINESS_ID, DEMO_SESSION_KEY, demo_workspaces,
+    DEMO_BOOKING_DAY, DEMO_BOOKING_ID, DEMO_BOOKING_PATH, DEMO_BOOKING_START,
+    DEMO_BUSINESS_ID, DEMO_SESSION_KEY, demo_workspaces,
 )
 from services.integrations import (push_to_beauty_pro, push_to_cleverbox,
                                     push_to_integrica, push_to_luckyfit,
@@ -31,8 +33,14 @@ DEMO_GUEST_PHONE = "+12025550109"
 async def demo_booking_widget(request: Request):
     try:
         async with demo_workspaces.database(request.session.get(DEMO_SESSION_KEY), touch=True) as db:
+            booking = (await db.execute(
+                select(Appointment, Master.name).outerjoin(Master, Master.id == Appointment.master_id)
+                .where(Appointment.business_id == DEMO_BUSINESS_ID,
+                       Appointment.id == request.session.get(DEMO_BOOKING_ID))
+            )).one_or_none() if DEMO_BOOKING_ID in request.session else None
             return await render_booking_widget(
-                DEMO_BUSINESS_ID, db, demo=True, booked_day=request.session.get(DEMO_BOOKING_DAY),
+                DEMO_BUSINESS_ID, db, demo=True, booking=booking,
+                booked_day=request.session.get(DEMO_BOOKING_DAY) if DEMO_BOOKING_ID not in request.session else None,
             )
     except HTTPException as exc:
         if exc.status_code != 410:
@@ -49,7 +57,7 @@ async def demo_booking_slots(request: Request, day: str, service: str, master_id
 @router.post("/demo/book")
 async def create_demo_booking(
     request: Request, date: str = Form(...), time: str = Form(...), service: str = Form(...),
-    master_id: str = Form(""),
+    master_id: str = Form(""), analytics_db: AsyncSession = Depends(get_db),
 ):
     async with demo_workspaces.database(request.session.get(DEMO_SESSION_KEY), touch=True) as db:
         try:
@@ -70,12 +78,15 @@ async def create_demo_booking(
             db.add(guest)
             await db.flush()
         appointment_time = datetime.fromisoformat(f"{date}T{time}")
-        db.add(Appointment(
+        appointment = Appointment(
             business_id=DEMO_BUSINESS_ID, customer_id=guest.id, master_id=specialist,
             appointment_time=appointment_time, service_type=selected.name, cost=selected.price, source="widget",
-        ))
+        )
+        db.add(appointment)
         await db.commit()
+        request.session[DEMO_BOOKING_ID] = appointment.id
         request.session[DEMO_BOOKING_DAY] = appointment_time.date().isoformat()
+    await marketing_funnel.record_step(request, analytics_db, CampaignVisit.demo_booked_at)
     return RedirectResponse(DEMO_BOOKING_PATH, status_code=303)
 
 
@@ -84,7 +95,10 @@ async def public_booking_widget(business_id: int, db: AsyncSession = Depends(get
     return await render_booking_widget(business_id, db)
 
 
-async def render_booking_widget(business_id: int, db: AsyncSession, *, demo: bool = False, booked_day: str | None = None):
+async def render_booking_widget(
+    business_id: int, db: AsyncSession, *, demo: bool = False, booked_day: str | None = None,
+    booking: tuple[Appointment, str | None] | None = None,
+):
     biz = await db.get(Business, business_id)
     if not biz or not biz.is_active: 
         return HTMLResponse("Бізнес не знайдено або заблоковано", status_code=404)
@@ -122,17 +136,39 @@ async def render_booking_widget(business_id: int, db: AsyncSession, *, demo: boo
                 </div>
     """
     calendar_link = ""
+    confirmation = ""
     if demo:
+        if booking:
+            appointment, master_name = booking
+            booked_day = appointment.appointment_time.date().isoformat()
         calendar_url = "/admin"
         if booked_day:
             calendar_url += f"?day={html.escape(booked_day, quote=True)}#day-agenda"
         calendar_link = f'<a class="btn btn-outline-light btn-sm mt-3" href="{calendar_url}">Календар демо</a>'
-    confirmation = """
-                <div class="glass-card" role="status">
-                    <p class="fw-bold mb-1">Демозапис створено.</p>
-                    <p class="mb-0">Відкрийте календар, щоб побачити цей візит.</p>
-                </div>
-    """ if demo and booked_day else ""
+        if booked_day:
+            calendar_row = ""
+            summary_text = "Відкрийте календар, щоб побачити цей візит."
+            if booking:
+                summary_text = "Ось як візит виглядає в календарі салону."
+                date_label = appointment.appointment_time.strftime("%d.%m.%Y")
+                time_label = appointment.appointment_time.strftime("%H:%M")
+                master_label = html.escape(master_name) if master_name else "Будь-який майстер"
+                calendar_row = f"""
+                    <div class="demo-calendar-row">
+                        <time datetime="{booked_day}T{time_label}">{date_label}<strong>{time_label}</strong></time>
+                        <div><strong>{html.escape(appointment.service_type)}</strong><span>{master_label}</span></div>
+                    </div>
+                """
+            confirmation = f"""
+                <section class="glass-card demo-confirmation" aria-labelledby="demo-booked-title">
+                    <h2 class="section-title" id="demo-booked-title">Демозапис створено.</h2>
+                    <p>{summary_text}</p>
+                    {calendar_row}
+                    <a class="btn btn-outline-light btn-sm" href="{calendar_url}">Побачити в календарі демо</a>
+                    <a class="btn-super demo-signup" href="/register?industry=barbershop">Підключити запис для свого салону</a>
+                    <p class="demo-signup-note mb-0">Реєстрація без оплати</p>
+                </section>
+            """
 
     delivery_html = f"""
                 <div class="glass-card animate-up" style="animation-delay: 0.75s;">
@@ -146,7 +182,7 @@ async def render_booking_widget(business_id: int, db: AsyncSession, *, demo: boo
     <link rel="stylesheet" href="/static/vendor/fontawesome/css/all.min.css">
     <link rel="stylesheet" href="/static/v2/core.css">
     <script defer src="/static/locales/catalog.js?v=complete-locales1"></script>
-    <script defer src="/static/locales/widget.js?v=demo-booking"></script>
+    <script defer src="/static/locales/widget.js?v=demo-funnel"></script>
     <script defer src="/static/i18n.js?v=complete-locales1"></script>
     <style>
         *, *::before, *::after {{ box-sizing: border-box; }}
@@ -331,6 +367,13 @@ async def render_booking_widget(business_id: int, db: AsyncSession, *, demo: boo
         }}
         .btn-super:active {{ transform: translateY(1px); }}
         .btn-super:hover {{ transform: translateY(-2px); box-shadow: 0 8px 25px rgba(187, 134, 252, 0.5); }}
+        .demo-calendar-row {{ display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem;
+            align-items: center; padding: .8rem 1rem; border-inline-start: 3px solid #bb86fc;
+            background: rgba(187, 134, 252, .12); border-radius: .65rem; margin-bottom: .85rem; }}
+        .demo-calendar-row strong, .demo-calendar-row span {{ display: block; overflow-wrap: anywhere; }}
+        .demo-calendar-row time {{ font-variant-numeric: tabular-nums; }}
+        .demo-signup {{ display: block; text-align: center; text-decoration: none; color: #180e24 !important; }}
+        .demo-signup-note {{ text-align: center; margin-top: .5rem; }}
         
         .loader-overlay {{ position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--bg); display: flex; justify-content: center; align-items: center; z-index: 9999; transition: opacity 0.5s ease; opacity: 1; pointer-events: none; }}
         .loader-overlay.hidden {{ opacity: 0; }}
@@ -368,7 +411,7 @@ async def render_booking_widget(business_id: int, db: AsyncSession, *, demo: boo
         }}
     </style></head>
     <body>
-        <div class="loader-overlay" id="loader"><div class="spinner"></div></div>
+        <div class="loader-overlay{' hidden' if confirmation else ''}" id="loader"><div class="spinner"></div></div>
         <div class="toast-msg" id="toastMsg" role="status" aria-live="polite"></div>
         
         <div class="header-block">

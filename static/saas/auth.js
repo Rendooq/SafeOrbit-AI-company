@@ -27,6 +27,18 @@
   });
   const form = document.getElementById("register-form");
   if (form) {
+    const recorded = new Set();
+    const record = step => {
+      if (recorded.has(step)) return;
+      recorded.add(step);
+      void fetch("/register/progress", {
+        method: "POST",
+        body: new URLSearchParams({ step }),
+        keepalive: true,
+      }).then(response => {
+        if (!response.ok) recorded.delete(step);
+      }).catch(() => recorded.delete(step));
+    };
     const steps = Array.from(form.querySelectorAll("[data-step]"));
     let step = 1;
     const showStep = value => {
@@ -88,6 +100,7 @@
         if (!field.reportValidity()) return;
       }
       showStep(2);
+      record("options");
       steps[1].querySelector('input[type="radio"]:checked')?.focus();
     });
     document.getElementById("back-registration").addEventListener("click", () => { showStep(1); });
@@ -98,7 +111,12 @@
       });
     });
     form.addEventListener("invalid", event => {
-      if (event.target.closest("[data-step]")?.dataset.step === "1") showStep(1);
+      if (event.target.closest("[data-step]")?.dataset.step === "1") {
+        record(event.target.name === "sms_code" ? "browser_sms" : "browser_fields");
+        showStep(1);
+      } else if (event.target.name === "terms_accepted") {
+        record("browser_terms");
+      }
     }, true);
   }
   document.querySelectorAll("form").forEach(form => {

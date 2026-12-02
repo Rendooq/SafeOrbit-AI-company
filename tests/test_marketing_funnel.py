@@ -7,7 +7,7 @@ from sqlalchemy import select
 from starlette.requests import Request
 from test_platform import post, test_app
 
-from models import Business, CampaignVisit, CreemPayment
+from models import Business, CampaignSignupError, CampaignVisit, CreemPayment
 from routers import auth
 from routers.superadmin import campaign_report, creem_check
 from services import creem, marketing_funnel
@@ -60,6 +60,14 @@ def test_funnel_groups_registered_visits_and_counts_only_confirmed_monthly_payme
                 assert (await visitor.get("/login-demo")).headers["location"] == "/admin"
             signup = await visitor.get("/register?industry=other")
             assert 'name="utm_source" value="linkedin"' in signup.text
+            assert (await post(visitor, "/register/progress", {"step": "options"})).status_code == 204
+            for step in ("browser_terms", "browser_terms", "ignored_value"):
+                assert (await post(visitor, "/register/progress", {"step": step})).status_code == 204
+            failed = await post(visitor, "/register", {
+                "name": "Funnel Studio", "type": "other", "phone": "+380679991234",
+                "password": "valid local test password", "registration_flow": "access",
+            })
+            assert failed.headers["location"] == "/register?error=terms"
             response = await post(visitor, "/register", {
                 "name": "Funnel Studio", "type": "other", "phone": "+380679991234",
                 "password": "valid local test password", "registration_flow": "access",
@@ -73,21 +81,23 @@ def test_funnel_groups_registered_visits_and_counts_only_confirmed_monthly_payme
                 workspace = await db.get(Business, visit.business_id)
                 assert workspace.name == "Funnel Studio"
                 rows, totals = await marketing_funnel.report(db, 30)
-                assert list(rows[0]) == ["linkedin", "slot_recovery", 1, 1, 1, 0, 0]
-                assert totals == [1, 1, 1, 0, 0]
+                assert list(rows[0]) == ["linkedin", "slot_recovery", 1, 1, 0, 1, 1, 1, 1, 0, 0]
+                assert totals == [1, 1, 0, 1, 1, 1, 1, 0, 0]
+                assert set(await db.scalars(select(CampaignSignupError.reason))) == {"browser_terms", "terms"}
 
                 db.add(CreemPayment(id="funnel-setup", business_id=workspace.id, product_id="prod_setup",
                                     cents=1800, recurring=False, checkout_id="ch_setup", paid=True))
                 await db.commit()
-                assert (await marketing_funnel.report(db, 30))[1] == [1, 1, 1, 1, 0]
+                assert (await marketing_funnel.report(db, 30))[1][-3:] == [1, 1, 0]
 
                 db.add(CreemPayment(id="funnel-monthly", business_id=workspace.id, product_id="prod_custom",
                                     cents=1980, recurring=True, checkout_id="ch_custom", paid=True))
                 await db.commit()
-                assert (await marketing_funnel.report(db, 30))[1] == [1, 1, 1, 1, 1]
+                assert (await marketing_funnel.report(db, 30))[1][-3:] == [1, 1, 1]
                 admin = SimpleNamespace(role="superadmin")
                 rendered = await campaign_report(user=admin, db=db)
                 assert "slot_recovery" in rendered.body.decode()
+                assert "Згода з умовами у формі" in rendered.body.decode()
                 assert rendered.headers["cache-control"] == "private, no-store"
 
             directory = "/?utm_source=osyo&utm_medium=referral&utm_campaign=safeorbit&utm_content=product_page"
@@ -95,16 +105,37 @@ def test_funnel_groups_registered_visits_and_counts_only_confirmed_monthly_payme
             async with sessions() as db:
                 rows, totals = await marketing_funnel.report(db, 30)
                 assert [list(row) for row in rows] == [
-                    ["linkedin", "slot_recovery", 1, 1, 1, 1, 1],
-                    ["osyo", "safeorbit", 1, 0, 0, 0, 0],
+                    ["linkedin", "slot_recovery", 1, 1, 0, 1, 1, 1, 1, 1, 1],
+                    ["osyo", "safeorbit", 1, 0, 0, 0, 0, 0, 0, 0, 0],
                 ]
-                assert totals == [2, 1, 1, 1, 1]
+                assert totals == [2, 1, 0, 1, 1, 1, 1, 1, 1]
 
     with caplog.at_level(logging.INFO, logger=marketing_funnel.__name__), patch.dict("os.environ", {
         "AUTH_SMS_TOKEN": "", "MARKETPLACE_SMS_TOKEN": "", "CREEM_ENABLED": "0",
     }):
         asyncio.run(scenario())
     assert caplog.messages.count("Campaign demo opened: source=linkedin campaign=slot_recovery") == 1
+
+
+def test_internal_and_unattributed_signup_traffic_are_separate():
+    async def scenario():
+        async with test_app() as (internal, public, sessions):
+            await internal.get("/register?utm_source=internal&utm_campaign=demo_funnel_check")
+            await internal.get("/register?utm_source=youtube&utm_campaign=carried_link")
+            await public.get("/register")
+            assert (await internal.post("/register/progress", data={"step": "options"})).status_code == 403
+            assert (await post(internal, "/register/progress", {"step": "browser_fields"})).status_code == 204
+            async with sessions() as db:
+                report, totals = await marketing_funnel.report(db, 30)
+                assert [tuple(row[:3]) for row in report] == [("direct", "", 1)]
+                assert totals[3] == 1
+                assert await marketing_funnel.signup_errors(db, 30) == []
+                report, totals = await marketing_funnel.report(db, 30, internal=True)
+                assert [tuple(row[:3]) for row in report] == [("internal", "demo_funnel_check", 1)]
+                assert totals[3] == 1
+                assert len(await marketing_funnel.signup_errors(db, 30, internal=True)) == 1
+
+    asyncio.run(scenario())
 
 
 def test_retail_marketing_links_preserve_campaign_and_preselect_industry():

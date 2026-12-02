@@ -144,9 +144,20 @@ class CampaignVisit(Base):
     campaign: Mapped[str] = mapped_column(Text)
     visited_at: Mapped[datetime] = mapped_column(DateTime, index=True)
     demo_opened_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    demo_booked_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    signup_opened_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    signup_options_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    signup_submitted_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
     business_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("businesses.id", ondelete="SET NULL"), unique=True,
     )
+
+
+class CampaignSignupError(Base):
+    __tablename__ = "campaign_signup_errors"
+
+    visit_id: Mapped[str] = mapped_column(ForeignKey("campaign_visits.id", ondelete="CASCADE"), primary_key=True)
+    reason: Mapped[str] = mapped_column(Text, primary_key=True)
 
 
 class CreemPayment(Base):

@@ -20,6 +20,7 @@ DEMO_SESSION_KEY = "demo_workspace"
 DEMO_BOOKING_PATH = "/widget/demo"
 DEMO_BOOKING_START = "/login-demo?view=booking"
 DEMO_BOOKING_DAY = "demo_booking_day"
+DEMO_BOOKING_ID = "demo_booking_id"
 DEMO_TTL = 3600
 MAX_WORKSPACES = 32
 

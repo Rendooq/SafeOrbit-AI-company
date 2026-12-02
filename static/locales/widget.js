@@ -1,4 +1,34 @@
 Object.assign(window.SafeOrbitLocaleCatalog ||= {}, {
+  "Ось як візит виглядає в календарі салону.": {
+    en: "Here’s how the appointment appears in the salon calendar.",
+    ru: "Так визит выглядит в календаре салона.",
+    pl: "Tak wygląda wizyta w kalendarzu salonu.",
+    zh: "这是该预约在沙龙日历中的显示方式。",
+  },
+  "Будь-який майстер": {
+    en: "Any team member",
+    ru: "Любой мастер",
+    pl: "Dowolny specjalista",
+    zh: "任意技师",
+  },
+  "Побачити в календарі демо": {
+    en: "View in the demo calendar",
+    ru: "Посмотреть в демо-календаре",
+    pl: "Zobacz w kalendarzu demo",
+    zh: "在演示日历中查看",
+  },
+  "Підключити запис для свого салону": {
+    en: "Set up booking for your salon",
+    ru: "Подключить запись для своего салона",
+    pl: "Włącz rezerwacje w swoim salonie",
+    zh: "为自己的沙龙开通预约",
+  },
+  "Реєстрація без оплати": {
+    en: "Sign up without payment",
+    ru: "Регистрация без оплаты",
+    pl: "Rejestracja bez opłat",
+    zh: "注册无需付款",
+  },
   "Демо онлайн-запису": {
     en: "Online booking demo", ru: "Демо онлайн-записи", pl: "Demo rezerwacji online", zh: "在线预约演示",
   },

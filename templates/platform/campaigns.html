@@ -1,10 +1,15 @@
 {% extends "platform/base.html" %}
 {% block title %}Кампанії SafeOrbit{% endblock %}
 {% block meta %}<meta name="robots" content="noindex">{% endblock %}
-{% block locale_assets %}<script defer src="/static/locales/campaigns.js?v=4"></script>{% endblock %}
+{% block locale_assets %}<script defer src="/static/locales/campaigns.js?v=signup-funnel"></script>{% endblock %}
 {% block links %}<a href="/superadmin">Адмінпанель</a>{% endblock %}
 {% block content %}
-{% set stages = ('Переходи з кампаній', 'Запуски демо', 'Реєстрації', 'Відкриття каси Creem', 'Підтверджені підписки') %}
+{% set stages = ('Відстежені переходи', 'Запуски демо', 'Демозаписи', 'Відкриття форми', 'Перехід до підключення', 'Надсилання форми', 'Реєстрації', 'Відкриття каси Creem', 'Підтверджені підписки') %}
+{% macro source_cell(source) -%}
+  {% if source == 'direct' %}<th scope="row">Без визначеного джерела</th>
+  {% elif source == internal_source %}<th scope="row">Внутрішні перевірки</th>
+  {% else %}<th scope="row" translate="no">{{ source }}</th>{% endif %}
+{%- endmacro %}
 <header class="page-intro">
   <h1>Кампанії SafeOrbit</h1>
   <p>Від переходу за рекламним посиланням до першої підтвердженої підписки.</p>
@@ -15,11 +20,18 @@
     <label>Період переходів
       <select name="days">{% for period in periods %}<option value="{{ period }}"{% if period == days %} selected{% endif %}>{{ period }} дн.</option>{% endfor %}</select>
     </label>
+    <label>Тип трафіку
+      <select name="scope"><option value="public"{% if not internal %} selected{% endif %}>Звичайні переходи</option><option value="internal"{% if internal %} selected{% endif %}>Внутрішні перевірки</option></select>
+    </label>
     <button type="submit" class="platform-button secondary">Показати</button>
   </form>
   <dl class="workflow-totals">
     {% for label in stages %}<div><dt>{{ label }}</dt><dd>{{ totals[loop.index0] }}</dd></div>{% endfor %}
   </dl>
+  {% if internal %}
+  <p class="fine">Відкрийте посилання у приватному вікні браузера, щоб перевірити шлях окремо від звичайного трафіку.</p>
+  <a class="platform-button secondary" href="/login-demo?view=booking&amp;utm_source={{ internal_source }}&amp;utm_campaign=demo_funnel_check">Посилання для внутрішньої перевірки</a>
+  {% endif %}
 </section>
 <section class="platform-panel">
   <h2>Результати за кампаніями</h2>
@@ -28,8 +40,8 @@
     <table>
       <thead><tr><th scope="col">Джерело</th><th scope="col">Кампанія</th>{% for label in stages %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead>
       <tbody>
-        {% for source, campaign, visits, demos, registrations, checkouts, paid in rows %}
-        <tr><th scope="row" translate="no">{{ source }}</th><td translate="no">{{ campaign or '—' }}</td><td>{{ visits }}</td><td>{{ demos }}</td><td>{{ registrations }}</td><td>{{ checkouts }}</td><td>{{ paid }}</td></tr>
+        {% for row in rows %}
+        <tr>{{ source_cell(row[0]) }}<td translate="no">{{ row[1] or '—' }}</td>{% for count in row[2:] %}<td>{{ count }}</td>{% endfor %}</tr>
         {% endfor %}
       </tbody>
     </table>
@@ -37,5 +49,23 @@
   {% else %}<p>За цей період переходів із відстежуваних кампаній немає.</p>{% endif %}
   <p class="fine">Каса враховується після створення платіжної сесії Creem. Підписка враховується після підтвердження щомісячного платежу.</p>
   <p class="fine">Пошук враховується, коли браузер передає сайт, з якого відкрито сторінку. Пошукові запити не зберігаються.</p>
+  <p class="fine">Переходи без визначеного джерела враховуються при відкритті демо або реєстрації. Кожен крок враховується один раз за відстежений перехід.</p>
+  <p class="fine">Детальні кроки реєстрації та демозаписи відображаються з моменту запуску нового відстеження.</p>
+</section>
+<section class="platform-panel">
+  <h2>Помилки реєстрації</h2>
+  {% if errors %}
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th scope="col">Джерело</th><th scope="col">Кампанія</th><th scope="col">Категорія помилки</th><th scope="col">Переходи з помилкою</th></tr></thead>
+      <tbody>
+      {% for source, campaign, reason, hits in errors %}
+        <tr>{{ source_cell(source) }}<td translate="no">{{ campaign or '—' }}</td><td>{{ reason }}</td><td>{{ hits }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p>За цей період помилки не зафіксовано.</p>{% endif %}
+  <p class="fine">Зберігається лише категорія помилки. Телефони, паролі та коди SMS не потрапляють у звіт.</p>
 </section>
 {% endblock %}

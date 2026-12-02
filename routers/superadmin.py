@@ -38,13 +38,17 @@ CREEM_DIAGNOSTIC_LIMIT = AttemptLimiter(limit=4, window=60)
 
 
 @router.get("/campaigns", response_class=HTMLResponse, include_in_schema=False)
-async def campaign_report(days: int = 30, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+async def campaign_report(days: int = 30, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db),
+                          scope: str = "public"):
     if not user or user.role != "superadmin":
         return RedirectResponse("/", status_code=303)
     periods = (7, 30, 90)
     days = days if days in periods else 30
-    rows, totals = await marketing_funnel.report(db, days)
-    return HTMLResponse(render_template("platform/campaigns.html", days=days, periods=periods, rows=rows, totals=totals),
+    internal = scope == "internal"
+    rows, totals = await marketing_funnel.report(db, days, internal=internal)
+    errors = await marketing_funnel.signup_errors(db, days, internal=internal)
+    return HTMLResponse(render_template("platform/campaigns.html", days=days, periods=periods, rows=rows, totals=totals,
+                                        errors=errors, internal=internal, internal_source=marketing_funnel.INTERNAL_SOURCE),
                         headers={"Cache-Control": "private, no-store"})
 
 

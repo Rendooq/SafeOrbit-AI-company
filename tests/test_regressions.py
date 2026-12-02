@@ -349,6 +349,10 @@ def test_application_startup_shutdown_and_public_pages():
                             notify.assert_not_awaited()
                         assert saved.status_code == 200 and "Демозапис створено." in saved.text
                         assert f'href="/admin?day={day}#day-agenda"' in saved.text
+                        assert f'<time datetime="{day}T{chosen}">' in saved.text
+                        assert "Підключити запис для свого салону" in saved.text
+                        assert 'href="/register?industry=barbershop"' in saved.text
+                        assert "Реєстрація без оплати" in saved.text
                         assert "Гість демо" in (await demo_client.get(f"/admin?day={day}")).text
                         assert chosen not in (await demo_client.get("/widget/demo/slots", params=params)).json()["times"]
                         duplicate = await demo_client.post("/widget/demo/book", data={**form, "csrf_token": csrf},

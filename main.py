@@ -3,6 +3,7 @@ import asyncio
 import secrets
 import json
 import httpx
+from pathlib import Path
 from datetime import datetime, timedelta
 
 from fastapi import FastAPI, Depends, Request, Response
@@ -42,7 +43,7 @@ from middleware import LoggingMiddleware, RateLimitMiddleware
 from utils.static import CachedStaticFiles
 from utils.localization import application_strings
 from utils.request_security import RequestSecurityMiddleware
-from utils.templates import render_template
+from utils.templates import BRAND_ICON_URL, render_template
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from routers import admin, api_v1, auth, creem_events, dashboard, marketplace, superadmin, webhooks, widget, workspace, workspace_tables, api_schools
 from routers import customer_account, workflow_modules
@@ -323,11 +324,8 @@ async def root(request: Request):
 
 @app.get("/favicon.ico", include_in_schema=False)
 async def favicon():
-    if os.path.exists("static/favicon.ico"):
-        return FileResponse("static/favicon.ico")
-    if os.path.exists("static/favicon.png"):
-        return FileResponse("static/favicon.png")
-    return Response(status_code=204)
+    return FileResponse(Path(__file__).parent / BRAND_ICON_URL.lstrip('/'), media_type='image/svg+xml')
+
 
 @app.get("/.well-known/appspecific/com.chrome.devtools.json", include_in_schema=False)
 async def chrome_devtools_probe():

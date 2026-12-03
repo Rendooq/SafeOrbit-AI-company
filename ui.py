@@ -1,5 +1,5 @@
 import re
-from utils.templates import render_template
+from utils.templates import render_template, with_site_chrome
 import html
 from models import User
 from config import LABELS
@@ -86,45 +86,44 @@ def get_layout(content: str, user: User, active: str, scripts: str = ""):
     )
 
 def get_api_docs_html() -> str:
-    return """<!DOCTYPE html>
+    page = """<!DOCTYPE html>
 <html lang="uk">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Довідка API SafeOrbit</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/static/v2/core.css">
+    <link rel="stylesheet" href="/static/vendor/fontawesome/css/all.min.css">
     <script defer src="/static/locales/catalog.js?v=complete-locales1"></script>
     <script defer src="/static/i18n.js?v=complete-locales1"></script>
     <!-- PrismJS for Syntax Highlighting -->
     <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
     <style>
         :root {
-            --bg-base: #0a0a0a;
-            --bg-sidebar: #111111;
-            --bg-card: #141414;
-            --bg-code: #000000;
-            --text-main: #ededed;
-            --text-muted: #a1a1aa;
-            --border-color: #27272a;
-            --accent: #BB86FC;
-            --accent-glow: rgba(187, 134, 252, 0.2);
-            --method-get: #3b82f6;
-            --method-post: #10b981;
-            --method-put: #f59e0b;
-            --method-delete: #ef4444;
+            --bg-base: var(--ui-bg);
+            --bg-sidebar: var(--ui-surface);
+            --bg-card: var(--ui-surface);
+            --bg-code: #171921;
+            --text-main: var(--ui-text);
+            --text-muted: var(--ui-muted);
+            --border-color: var(--ui-border);
+            --accent: var(--ui-accent);
+            --accent-glow: var(--ui-accent-soft);
+            --method-get: var(--ui-info);
+            --method-post: var(--ui-positive);
+            --method-put: var(--ui-warning);
+            --method-delete: var(--ui-danger);
             --sidebar-width: 280px;
         }
         
         * { box-sizing: border-box; margin: 0; padding: 0; }
         
         body {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            font-family: Manrope, -apple-system, BlinkMacSystemFont, sans-serif;
             background-color: var(--bg-base);
             color: var(--text-main);
             line-height: 1.6;
             display: flex;
-            overflow-x: hidden;
         }
         
         /* --- Sidebar --- */
@@ -148,10 +147,11 @@ def get_api_docs_html() -> str:
             align-items: center;
             gap: 12px;
             margin-bottom: 40px;
-            color: #fff;
+            color: var(--text-main);
             text-decoration: none;
         }
-        .logo i { color: var(--accent); }
+        .logo img { flex: 0 0 34px; }
+        .docs-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; margin-bottom: 24px; }
         
         .nav-group { margin-bottom: 24px; }
         .nav-group-title {
@@ -181,10 +181,11 @@ def get_api_docs_html() -> str:
             margin-left: var(--sidebar-width);
             padding: 60px 40px 100px;
             max-width: 860px;
-            width: 100%;
+            width: calc(100% - var(--sidebar-width));
+            min-width: 0;
         }
         
-        h1, h2, h3, h4 { color: #fff; font-weight: 700; margin-bottom: 16px; letter-spacing: -0.02em; }
+        h1, h2, h3, h4 { color: var(--text-main); font-weight: 700; margin-bottom: 16px; letter-spacing: -0.02em; }
         h1 { font-size: 36px; margin-bottom: 24px; }
         h2 { font-size: 24px; margin-top: 48px; border-bottom: 1px solid var(--border-color); padding-bottom: 12px; }
         h3 { font-size: 18px; margin-top: 32px; }
@@ -210,9 +211,9 @@ def get_api_docs_html() -> str:
             align-items: center;
             gap: 16px;
             margin-bottom: 16px;
-            font-family: 'Fira Code', monospace;
+            font-family: ui-monospace, monospace;
             font-size: 14px;
-            background: #000;
+            background: var(--ui-surface-alt);
             padding: 12px 16px;
             border-radius: 8px;
             border: 1px solid var(--border-color);
@@ -229,7 +230,7 @@ def get_api_docs_html() -> str:
         .method.put { background: rgba(245, 158, 11, 0.1); color: var(--method-put); border: 1px solid rgba(245, 158, 11, 0.2); }
         .method.delete { background: rgba(239, 68, 68, 0.1); color: var(--method-delete); border: 1px solid rgba(239, 68, 68, 0.2); }
         
-        .url { color: #fff; }
+        .url { color: var(--text-main); overflow-wrap: anywhere; min-width: 0; }
         
         /* --- Code Blocks --- */
         .code-container {
@@ -265,9 +266,10 @@ def get_api_docs_html() -> str:
             font-size: 12px;
             cursor: pointer;
             transition: all 0.2s;
-            font-family: 'Inter', sans-serif;
+            font-family: Manrope, sans-serif;
         }
-        .copy-btn:hover { background: rgba(255,255,255,0.1); color: #fff; }
+        .code-header .copy-btn { color: #eef0f7; border-color: #666b7a; }
+        .code-header .copy-btn:hover { background: rgba(255,255,255,0.12); }
         .copy-btn.copied { color: #10b981; border-color: #10b981; }
         
         pre[class*="language-"] {
@@ -275,12 +277,15 @@ def get_api_docs_html() -> str:
             padding: 16px !important;
             background: transparent !important;
             font-size: 13px !important;
+            color: #eef0f7;
+            overflow: auto;
             border-radius: 0 0 12px 12px !important;
         }
         
         /* --- Tabs --- */
         .tabs {
             display: flex;
+            flex-wrap: wrap;
             border-bottom: 1px solid var(--border-color);
             background: rgba(255,255,255,0.02);
         }
@@ -290,45 +295,56 @@ def get_api_docs_html() -> str:
             color: var(--text-muted);
             padding: 10px 16px;
             font-size: 13px;
-            font-family: 'Fira Code', monospace;
+            font-family: ui-monospace, monospace;
             cursor: pointer;
             border-bottom: 2px solid transparent;
             transition: 0.2s;
         }
-        .tab-btn:hover { color: #fff; }
+        .tab-btn:hover { color: var(--text-main); }
         .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
         .tab-pane { display: none; }
         .tab-pane.active { display: block; }
         
         /* --- Auth Block --- */
         .auth-block {
-            background: rgba(187, 134, 252, 0.05);
-            border: 1px solid var(--accent-glow);
+            background: var(--ui-accent-soft);
+            border: 1px solid var(--ui-border);
             border-left: 4px solid var(--accent);
             padding: 20px;
             border-radius: 8px;
             margin: 24px 0;
         }
         .auth-block code {
-            background: #000;
+            overflow-wrap: anywhere;
+            background: var(--ui-surface-alt);
             padding: 6px 12px;
             border-radius: 6px;
-            font-family: 'Fira Code', monospace;
+            font-family: ui-monospace, monospace;
             color: var(--accent);
             font-size: 14px;
         }
         
         /* Mobile Responsive */
         @media (max-width: 768px) {
-            .sidebar { transform: translateX(-100%); transition: 0.3s; }
-            .main-content { margin-left: 0; padding: 40px 20px; }
+            body { display: block; }
+            .sidebar { position: static; width: auto; height: auto; padding: 18px 16px; }
+            .logo { margin-bottom: 12px; }
+            .docs-tools { margin-bottom: 14px; }
+            .nav-group { display: flex; flex-wrap: wrap; gap: .15rem .4rem; margin-bottom: .45rem; }
+            .nav-group-title { flex-basis: 100%; margin-bottom: .15rem; }
+            .nav-link { padding: .45rem .6rem; }
+            .main-content { width: auto; margin: 0; padding: 24px 16px 48px; }
+            .endpoint-block { padding: 14px; }
+            .endpoint-header { flex-wrap: wrap; gap: .45rem; padding: .65rem; }
+            h1 { font-size: clamp(1.7rem, 7vw, 2.25rem); }
         }
     </style>
 </head>
 <body>
 
-    <nav class="sidebar">
-        <a href="#" class="logo"><i class="fas fa-bolt"></i> SafeOrbit</a>
+    <nav class="sidebar" aria-label="Розділи API">
+        <a href="/" class="logo"><img src="/static/v2/brand.svg" alt="" width="34" height="34">SafeOrbit</a>
+        <div class="docs-tools"><!-- site-controls --></div>
         
         <div class="nav-group">
             <div class="nav-group-title">Introduction</div>
@@ -366,9 +382,9 @@ def get_api_docs_html() -> str:
         <div class="auth-block d-flex justify-content-between align-items-center">
             <div>
                 <span style="color: var(--text-muted); font-size: 12px; display: block; margin-bottom: 4px;">Приклад заголовка:</span>
-                <code>X-API-Key: sk_live_a8ba0cf96d1f43adac2b3632aaa7f2426</code>
+                <code>X-API-Key: YOUR_API_KEY</code>
             </div>
-            <button class="copy-btn" onclick="copyText('X-API-Key: sk_live_a8ba0cf96d1f43adac2b3632aaa7f2426', this)">Copy</button>
+            <button class="copy-btn" onclick="copyText('X-API-Key: YOUR_API_KEY', this)">Copy</button>
         </div>
 
         <p><strong>Увага:</strong> Ваші API-ключі мають повні привілеї для доступу до даних вашого бізнесу. Зберігайте їх у безпеці! Ніколи не передавайте ключі в публічних репозиторіях (наприклад, GitHub) або у клієнтському коді (браузерний JavaScript, мобільні додатки).</p>
@@ -756,44 +772,49 @@ requests.post("https://api.safeorbit.com/api/v1/chat/send", json={
     </script>
 </body>
 </html>"""
+    controls = render_template("partials/language-select.html") + render_template("partials/theme-toggle.html")
+    return with_site_chrome(page.replace("<!-- site-controls -->", controls))
 
 def get_chat_widget_html() -> str:
     """
     Повертає готову HTML-сторінку віджета чату.
     Використовується для вбудовування через Iframe у зовнішні CRM.
     """
-    return """<!DOCTYPE html>
+    page = """<!DOCTYPE html>
 <html lang="uk">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SafeOrbit Chat Widget</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/static/v2/core.css">
+    <link rel="stylesheet" href="/static/vendor/fontawesome/css/all.min.css">
     <script defer src="/static/locales/catalog.js?v=complete-locales1"></script>
     <script defer src="/static/i18n.js?v=complete-locales1"></script>
     <style>
         :root {
-            --primary: #9D4EDD;
-            --primary-hover: #7b2cbf;
-            --bg: #f8fafc;
-            --surface: #ffffff;
-            --border: #e2e8f0;
-            --text-main: #0f172a;
-            --text-muted: #64748b;
+            --primary: var(--ui-accent);
+            --primary-hover: var(--ui-text);
+            --bg: var(--ui-bg);
+            --surface: var(--ui-surface);
+            --border: var(--ui-border);
+            --text-main: var(--ui-text);
+            --text-muted: var(--ui-muted);
         }
-        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
-        body { display: flex; height: 100vh; overflow: hidden; background: var(--bg); color: var(--text-main); }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: Manrope, system-ui, sans-serif; }
+        body { display: flex; height: 100vh; height: 100dvh; overflow: hidden; background: var(--bg); color: var(--text-main); }
         
         /* Sidebar */
-        .sidebar { width: 320px; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; }
-        .sidebar-header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
-        .sidebar-title { font-weight: 700; font-size: 16px; }
+        .sidebar { width: min(320px, 42%); min-height: 0; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; }
+        .sidebar-header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .45rem; }
+        .sidebar-title { display: flex; align-items: center; gap: .5rem; font-weight: 800; font-size: 16px; }
+        .sidebar-title img { flex: 0 0 28px; }
+        .chat-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+        .chat-tools [data-theme-label] { display: none; }
         .conv-list { flex: 1; overflow-y: auto; }
         .conv-item { padding: 16px 20px; border-bottom: 1px solid var(--border); cursor: pointer; transition: 0.2s; display: flex; gap: 12px; }
-        .conv-item:hover { background: #f1f5f9; }
-        .conv-item.active { background: #f3e8ff; border-left: 4px solid var(--primary); }
-        .avatar { width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), #e0aaff); color: white; display: flex; align-items: center; justify-content: center; font-weight: 700; flex-shrink: 0; }
+        .conv-item:hover { background: var(--ui-surface-alt); }
+        .conv-item.active { background: var(--ui-accent-soft); border-left: 4px solid var(--primary); }
+        .avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--ui-accent-soft); color: var(--primary); display: flex; align-items: center; justify-content: center; font-weight: 700; flex-shrink: 0; }
         .conv-content { flex: 1; min-width: 0; }
         .conv-top { display: flex; justify-content: space-between; margin-bottom: 4px; }
         .conv-name { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -801,27 +822,27 @@ def get_chat_widget_html() -> str:
         .conv-msg { font-size: 13px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         
         /* Chat Area */
-        .chat-area { flex: 1; display: flex; flex-direction: column; background: var(--bg); }
+        .chat-area { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg); }
         .chat-header { padding: 16px 24px; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 12px; height: 73px; }
         .chat-header .avatar { width: 36px; height: 36px; font-size: 14px; }
-        .messages { flex: 1; padding: 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; scroll-behavior: smooth; }
+        .messages { flex: 1; min-height: 0; padding: 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; scroll-behavior: smooth; }
         
         .msg-wrapper { display: flex; flex-direction: column; max-width: 70%; }
         .msg-wrapper.client { align-self: flex-start; }
         .msg-wrapper.business { align-self: flex-end; }
         
-        .msg-bubble { padding: 12px 16px; border-radius: 16px; font-size: 14px; line-height: 1.5; position: relative; }
+        .msg-bubble { padding: 12px 16px; border-radius: 16px; font-size: 14px; line-height: 1.5; position: relative; overflow-wrap: anywhere; }
         .msg-wrapper.client .msg-bubble { background: var(--surface); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
-        .msg-wrapper.business .msg-bubble { background: var(--primary); color: white; border-bottom-right-radius: 4px; }
+        .msg-wrapper.business .msg-bubble { background: var(--primary); color: var(--surface); border-bottom-right-radius: 4px; }
         
         .msg-time { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
         .msg-wrapper.business .msg-time { text-align: right; }
         
         /* Input Area */
         .input-area { padding: 16px 24px; background: var(--surface); border-top: 1px solid var(--border); display: flex; gap: 12px; align-items: center; }
-        .input-area input { flex: 1; padding: 14px 20px; border: 1px solid var(--border); border-radius: 24px; outline: none; font-size: 14px; background: #f8fafc; transition: 0.2s; }
-        .input-area input:focus { border-color: var(--primary); background: #fff; box-shadow: 0 0 0 3px rgba(157, 78, 221, 0.1); }
-        .send-btn { width: 44px; height: 44px; border-radius: 50%; background: var(--primary); color: white; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: 0.2s; flex-shrink: 0; }
+        .input-area input { flex: 1; min-width: 0; padding: 14px 20px; border: 1px solid var(--border); border-radius: 24px; outline: none; font-size: 14px; background: var(--ui-surface-alt); color: var(--text-main); transition: 0.2s; }
+        .input-area input:focus { border-color: var(--primary); background: var(--surface); box-shadow: 0 0 0 3px var(--ui-accent-soft); }
+        .send-btn { width: 44px; height: 44px; border-radius: 50%; background: var(--primary); color: var(--surface); border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: 0.2s; flex-shrink: 0; }
         .send-btn:hover:not(:disabled) { background: var(--primary-hover); transform: scale(1.05); }
         .send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
         
@@ -831,12 +852,20 @@ def get_chat_widget_html() -> str:
         .channel-icon { font-size: 12px; margin-right: 4px; }
         .telegram { color: #0088cc; }
         .viber { color: #7360f2; }
+        @media (max-width: 640px) {
+            body { flex-direction: column; }
+            .sidebar { width: 100%; max-height: 36%; border-right: 0; border-bottom: 1px solid var(--border); }
+            .sidebar-header, .conv-item, .chat-header, .messages, .input-area { padding: .7rem .85rem; }
+            .chat-header { height: auto; min-height: 50px; }
+            .msg-wrapper { max-width: 88%; }
+        }
     </style>
 </head>
 <body>
     <div class="sidebar">
         <div class="sidebar-header">
-            <span class="sidebar-title">Діалоги</span>
+            <span class="sidebar-title"><img src="/static/v2/brand.svg" alt="SafeOrbit" width="28" height="28">Діалоги</span>
+            <div class="chat-tools"><!-- site-controls --></div>
         </div>
         <div class="conv-list" id="convList">
             <div style="padding: 24px; text-align: center; color: var(--text-muted); font-size: 14px;">Завантаження...</div>
@@ -860,8 +889,8 @@ def get_chat_widget_html() -> str:
         </div>
         
         <div class="input-area" id="inputArea" style="opacity: 0.5; pointer-events: none;">
-            <input type="text" id="msgInput" placeholder="Написати повідомлення..." onkeypress="if(event.key === 'Enter') sendMsg()">
-            <button class="send-btn" id="sendBtn" onclick="sendMsg()"><i class="fas fa-paper-plane"></i></button>
+            <input type="text" id="msgInput" aria-label="Повідомлення" placeholder="Написати повідомлення..." onkeypress="if(event.key === 'Enter') sendMsg()">
+            <button class="send-btn" id="sendBtn" aria-label="Надіслати повідомлення" onclick="sendMsg()"><i class="fas fa-paper-plane"></i></button>
         </div>
     </div>
 
@@ -1036,3 +1065,5 @@ def get_chat_widget_html() -> str:
     </script>
 </body>
 </html>"""
+    controls = render_template("partials/language-select.html") + render_template("partials/theme-toggle.html")
+    return with_site_chrome(page.replace("<!-- site-controls -->", controls))

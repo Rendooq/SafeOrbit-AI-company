@@ -17,7 +17,7 @@ from database import get_db
 from dependencies import get_current_user
 from models import User, Appointment, Master, Service, Customer, Business, ActionLog, ChatLog, Product
 from ui import get_layout
-from utils.templates import render_template
+from utils.templates import render_template, with_site_chrome
 from utils.schedule import personal_schedule
 from services.marketplace import conflicts
 from utils.logger import log_action
@@ -1113,31 +1113,37 @@ async def generate_receipt(id: int, user: User = Depends(get_current_user), db: 
     master_name = master.name if master else "Система"
     delivery_info = f'<div class="d-flex"><span style="white-space:nowrap;margin-right:8px;">Доставка:</span><span class="text-end fw-bold">{html.escape(appt.delivery_address)}</span></div><div class="border-bottom"></div>' if appt.delivery_address else ""
     
-    return f"""<!DOCTYPE html>
+    language_select = render_template("partials/language-select.html")
+    return with_site_chrome(f"""<!DOCTYPE html>
     <html lang="uk">
     <head>
         <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <link rel="stylesheet" href="/static/v2/core.css">
         <title>Чек #{appt.id}</title>
         <script defer src="/static/locales/catalog.js?v=complete-locales1"></script>
     <script defer src="/static/i18n.js?v=complete-locales1"></script>
         <style>
-            body {{ font-family: 'Courier New', Courier, monospace; background: #e5e7eb; display: flex; justify-content: center; padding: 2rem; margin: 0; }}
-            .receipt {{ background: white; padding: 2rem; width: 320px; border-radius: 4px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); color: #000; }}
+            body {{ font-family: 'Courier New', Courier, monospace; background: var(--ui-bg); display: flex; justify-content: center; padding: clamp(.65rem, 4vw, 2rem); margin: 0; }}
+            .receipt {{ background: white; padding: clamp(1rem, 5vw, 2rem); width: min(100%, 24rem); overflow-wrap: anywhere; border-radius: 4px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); color: #000; }}
+            .receipt-tools {{ display: flex; justify-content: flex-end; margin-bottom: .75rem; }}
             .text-center {{ text-align: center; }}
             .fw-bold {{ font-weight: 700; }}
             .border-bottom {{ border-bottom: 2px dashed #000; margin: 1rem 0; }}
-            .d-flex {{ display: flex; justify-content: space-between; margin-bottom: 0.5rem; font-size: 0.9rem; }}
+            .d-flex {{ display: flex; justify-content: space-between; gap: .5rem; margin-bottom: 0.5rem; font-size: 0.9rem; }}
+            .d-flex > :last-child {{ text-align: end; }}
             @media print {{
                 body {{ background: white; padding: 0; }}
                 .receipt {{ width: 100%; box-shadow: none; padding: 0; margin: 0; }}
                 .no-print {{ display: none !important; }}
             }}
-            .btn {{ display: block; width: 100%; background: #4f46e5; color: white; text-align: center; padding: 0.8rem; text-decoration: none; border-radius: 8px; font-family: sans-serif; font-weight: 600; margin-top: 2rem; cursor: pointer; border: none; font-size: 1rem; }}
-            .btn:hover {{ background: #4338ca; }}
+            .btn {{ display: block; width: 100%; background: #a83212; color: white; text-align: center; padding: 0.8rem; text-decoration: none; border-radius: 8px; font-family: sans-serif; font-weight: 600; margin-top: 2rem; cursor: pointer; border: none; font-size: 1rem; }}
+            .btn:hover {{ background: #87280e; }}
         </style>
     </head>
     <body>
         <div class="receipt">
+            <div class="receipt-tools no-print">{language_select}</div>
             <div class="text-center fw-bold" style="font-size: 1.4rem; margin-bottom: 0.5rem;">{html.escape(biz.name)}</div>
             <div class="text-center" style="font-size: 0.85rem; margin-bottom: 1rem;">{html.escape(biz.address or 'Адреса не вказана')}</div>
             <div class="border-bottom"></div>
@@ -1156,7 +1162,7 @@ async def generate_receipt(id: int, user: User = Depends(get_current_user), db: 
             <button class="btn no-print" onclick="window.print()">🖨️ Зберегти PDF / Друк</button>
         </div>
     </body>
-    </html>"""
+    </html>""")
 
 @router.post("/admin/send-sms")
 async def send_sms_endpoint(phone: str = Form(...), message: str = Form(...), user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):

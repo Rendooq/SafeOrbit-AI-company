@@ -23,6 +23,7 @@ from services.integrations import (push_to_beauty_pro, push_to_cleverbox,
 from services.notifications import send_new_appointment_notifications
 from services.marketplace import conflicts, date_in_range, now, occupied
 from utils.request_security import protect_forms
+from utils.templates import render_template, with_site_chrome
 
 router = APIRouter(prefix="/widget", tags=["Widget"])
 logger = logging.getLogger(__name__)
@@ -125,14 +126,14 @@ async def render_booking_widget(
     slots_url = f"{DEMO_BOOKING_PATH}/slots" if demo else f"/widget/{business_id}/slots"
     contacts = """
                 <div class="glass-card">
-                    <h5 class="section-title">Контакти для демо</h5>
+                    <h2 class="section-title">Контакти для демо</h2>
                     <p class="mb-0">Запис створюється для гостя демо. Вводити ім’я чи телефон не потрібно.</p>
                 </div>
     """ if demo else """
-                <div class="glass-card animate-up" style="animation-delay: 0.7s;">
-                    <h5 class="section-title"><i class="fas fa-user text-primary opacity-75"></i> Ваші контакти</h5>
-                    <div class="mb-3"><input name="name" class="input-modern" required placeholder="Ім'я"></div>
-                    <div><input name="phone" type="tel" class="input-modern" required placeholder="+380..."></div>
+                <div class="glass-card">
+                    <h2 class="section-title"><i class="fas fa-user text-primary opacity-75" aria-hidden="true"></i> Ваші контакти</h2>
+                    <div class="mb-3"><input name="name" class="input-modern" aria-label="Ім’я" autocomplete="name" required placeholder="Ім'я"></div>
+                    <div><input name="phone" type="tel" class="input-modern" aria-label="Телефон" autocomplete="tel" required placeholder="+380..."></div>
                 </div>
     """
     calendar_link = ""
@@ -144,7 +145,7 @@ async def render_booking_widget(
         calendar_url = "/admin"
         if booked_day:
             calendar_url += f"?day={html.escape(booked_day, quote=True)}#day-agenda"
-        calendar_link = f'<a class="btn btn-outline-light btn-sm mt-3" href="{calendar_url}">Календар демо</a>'
+        calendar_link = f'<a class="booking-secondary" href="{calendar_url}">Календар демо</a>'
         if booked_day:
             calendar_row = ""
             summary_text = "Відкрийте календар, щоб побачити цей візит."
@@ -164,19 +165,21 @@ async def render_booking_widget(
                     <h2 class="section-title" id="demo-booked-title">Демозапис створено.</h2>
                     <p>{summary_text}</p>
                     {calendar_row}
-                    <a class="btn btn-outline-light btn-sm" href="{calendar_url}">Побачити в календарі демо</a>
+                    <a class="booking-secondary" href="{calendar_url}">Побачити в календарі демо</a>
                     <a class="btn-super demo-signup" href="/register?industry=barbershop">Підключити запис для свого салону</a>
                     <p class="demo-signup-note mb-0">Реєстрація без оплати</p>
                 </section>
             """
 
     delivery_html = f"""
-                <div class="glass-card animate-up" style="animation-delay: 0.75s;">
-                    <h5 class="section-title"><i class="fas fa-truck text-primary opacity-75"></i> Доставка</h5>
-                    <div class="mb-3"><input name="delivery_address" class="input-modern" required placeholder="Місто, № відділення пошти або адреса..."></div>
+                <div class="glass-card">
+                    <h2 class="section-title"><i class="fas fa-truck text-primary opacity-75" aria-hidden="true"></i> Доставка</h2>
+                    <div class="mb-3"><input name="delivery_address" class="input-modern" aria-label="Адреса доставки" autocomplete="street-address" required placeholder="Місто, № відділення пошти або адреса..."></div>
                 </div>
     """ if biz.type == 'retail' else ""
 
+    language_select = render_template("partials/language-select.html")
+    theme_toggle = render_template("partials/theme-toggle.html")
     html_content = f"""<!DOCTYPE html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>{title}</title>
     <link href="/static/vendor/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="/static/vendor/fontawesome/css/all.min.css">
@@ -184,248 +187,28 @@ async def render_booking_widget(
     <script defer src="/static/locales/catalog.js?v=complete-locales1"></script>
     <script defer src="/static/locales/widget.js?v=demo-funnel"></script>
     <script defer src="/static/i18n.js?v=complete-locales1"></script>
-    <style>
-        *, *::before, *::after {{ box-sizing: border-box; }}
-        html, body {{ overflow-x: hidden; width: 100%; max-width: 100vw; margin: 0; padding: 0; }}
-        :root {{ 
-            --accent-primary: #af85ff;
-            --accent-pink: #f472b6;
-            --bg: #000000;
-            --glass-bg: rgba(255, 255, 255, 0.012);
-            --glass-border: rgba(255, 255, 255, 0.08);
-            --blur: 60px;
-            --p: var(--accent-primary);
-            --p-hover: #c084fc;
-            --text: #ffffff; 
-            --text-muted: rgba(255, 255, 255, 0.7); 
-        }}
-        body {{ 
-            background: #000; 
-            font-family: 'Manrope', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; 
-            color: var(--text); 
-            -webkit-font-smoothing: antialiased; 
-            padding-bottom: 2rem; 
-            min-height: 100vh;
-            letter-spacing: -0.02em;
-            overflow-x: hidden;
-            position: relative;
-        }}
-        body::before {{
-            content: '';
-            position: fixed;
-            top: 0; left: 0; width: 100%; height: 100%;
-            background: 
-                radial-gradient(circle at 10% 20%, rgba(175, 133, 255, 0.15) 0%, transparent 40%),
-                radial-gradient(circle at 90% 80%, rgba(244, 114, 182, 0.1) 0%, transparent 40%),
-                radial-gradient(circle at 50% 50%, rgba(96, 165, 250, 0.08) 0%, transparent 60%),
-                radial-gradient(circle at 80% 10%, rgba(175, 133, 255, 0.05) 0%, transparent 30%);
-            filter: blur(100px);
-            z-index: -1;
-            animation: meshMove 30s infinite alternate ease-in-out;
-        }}
-        @keyframes slideUp {{ from {{ opacity: 0; transform: translateY(20px); }} to {{ opacity: 1; transform: translateY(0); }} }}
-        .animate-up {{ animation: slideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; opacity: 0; }}
-        @media (prefers-reduced-motion: reduce) {{ .animate-up {{ opacity: 1; }} }}
-        
-        .header-block {{ 
-            background: var(--glass-bg); 
-            backdrop-filter: blur(var(--blur)) saturate(200%);
-            -webkit-backdrop-filter: blur(var(--blur)) saturate(200%);
-            padding: 2.5rem 1rem 2.5rem; 
-            text-align: center; 
-            border-bottom-left-radius: 40px; 
-            border-bottom-right-radius: 40px; 
-            border-bottom: 0.5px solid var(--glass-border);
-            box-shadow: 0 20px 60px rgba(0,0,0,0.35); 
-            margin-bottom: 2rem; 
-            position: relative; 
-        }}
-        .header-block h3 {{ color: #ffffff !important; font-weight: 800; text-shadow: 0 0 15px rgba(255,255,255,0.2); }}
-        .header-block p {{ color: #ffffff !important; opacity: 0.9 !important; font-weight: 600; letter-spacing: 0.02em; }}
-        
-        .avatar-wrapper {{ 
-            width: 84px; 
-            height: 84px; 
-            background: linear-gradient(135deg, var(--p), #ec4899); 
-            color: white !important; 
-            border-radius: 28px; 
-            display: inline-flex; 
-            align-items: center; 
-            justify-content: center; 
-            font-size: 36px; 
-            font-weight: 800; 
-            box-shadow: 0 15px 30px rgba(139, 92, 241, 0.4); 
-            margin-bottom: 1rem; 
-            transform: rotate(-5deg); 
-            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); 
-        }}
-        .avatar-wrapper:hover {{ transform: rotate(0deg) scale(1.05); }}
-        
-        .booking-container {{ max-width: 500px; margin: auto; padding: 0 1rem; }}
-        .glass-card {{ 
-            background: var(--glass-bg); 
-            backdrop-filter: blur(var(--blur)) saturate(200%);
-            -webkit-backdrop-filter: blur(var(--blur)) saturate(200%);
-            border: 0.5px solid var(--glass-border);
-            border-radius: 32px; 
-            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.4), inset 0 0.5px 1px rgba(255, 255, 255, 0.15);
-            padding: 1.5rem; 
-            margin-bottom: 1.5rem; 
-        }}
-        
-        .input-modern {{ 
-            background: rgba(255, 255, 255, 0.04) !important;
-            border: 1px solid var(--glass-border); 
-            border-radius: 12px; 
-            padding: 12px 16px; 
-            width: 100%; 
-            transition: all 0.25s ease-in-out; 
-            font-weight: 500; 
-            color: #ffffff !important; 
-            appearance: none; 
-            font-size: 14px; 
-            outline: none;
-        }}
-        .input-modern::placeholder {{ color: rgba(255, 255, 255, 0.45) !important; font-weight: 600; }}
-        .input-modern:focus {{ 
-            background: rgba(255, 255, 255, 0.08) !important;
-            border-color: var(--accent-primary) !important; 
-            box-shadow: 0 0 0 3px rgba(187, 134, 252, 0.2) !important; 
-        }}
-        
-        .section-title {{ font-weight: 800; font-size: 1.1rem; margin-bottom: 1rem; display: flex; align-items: center; gap: 8px; color: #ffffff !important; letter-spacing: -0.01em; }}
-        
-        .date-scroll {{ display: flex; gap: 0.75rem; overflow-x: auto; padding-bottom: 0.5rem; scrollbar-width: none; -ms-overflow-style: none; margin: 0 -0.5rem; padding: 0 0.5rem; }}
-        .date-scroll::-webkit-scrollbar {{ display: none; }}
-        .date-card {{ 
-            flex: 0 0 calc(25% - 0.5rem); 
-            min-width: 75px; 
-            background: rgba(255,255,255,0.08); 
-            border: 1px solid transparent;
-            border: 1px solid var(--glass-border); 
-            border-radius: 24px; 
-            padding: 1.2rem 0.5rem; 
-            text-align: center; 
-            cursor: pointer; 
-            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1); 
-            user-select: none; 
-            display: flex; 
-            flex-direction: column; 
-            gap: 6px; 
-            color: #ffffff;
-        }}
-        .date-card .day-name {{ font-size: 0.8rem; font-weight: 700; text-transform: uppercase; color: rgba(255, 255, 255, 0.9); }}
-        .date-card .day-num {{ font-size: 1.4rem; font-weight: 800; color: #ffffff; letter-spacing: -0.02em; }}
-        .date-card.active {{ 
-            background: linear-gradient(135deg, var(--p), #ec4899); 
-            border-color: transparent; 
-            transform: translateY(-4px); 
-            box-shadow: 0 12px 24px rgba(139, 92, 241, 0.4); 
-        }}
-        .date-card.active .day-name, .date-card.active .day-num {{ color: white !important; opacity: 1 !important; }}
-        
-        .time-grid {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 0.75rem; }}
-        .time-slot {{ 
-            background: rgba(255,255,255,0.08); 
-            border: 1px solid var(--glass-border); 
-            border-radius: 16px; 
-            padding: 1rem 0.5rem; 
-            text-align: center; 
-            cursor: pointer; 
-            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); 
-            font-weight: 700; 
-            color: #ffffff; 
-            user-select: none; 
-            font-size: 1rem; 
-        }}
-        .time-hint {{
-            color: rgba(255, 255, 255, 0.9) !important;
-            font-weight: 600;
-            font-size: 0.95rem;
-            letter-spacing: 0.02em;
-        }}
-        .time-slot.active {{ 
-            background: linear-gradient(135deg, var(--p), #ec4899); 
-            color: white !important; 
-            border-color: transparent; 
-            transform: scale(1.05); 
-            box-shadow: 0 10px 20px rgba(139, 92, 241, 0.35); 
-        }}
-        
-        .btn-super {{ 
-            background: linear-gradient(135deg, var(--accent-primary), var(--accent-pink)); 
-            color: white !important; 
-            border: none; 
-            border-radius: 12px; 
-            padding: 12px 24px; 
-            font-size: 14px; 
-            font-weight: 700; 
-            width: 100%; 
-            transition: all 0.25s ease-in-out; 
-            box-shadow: 0 4px 15px rgba(187, 134, 252, 0.3); 
-            margin-top: 1rem; 
-        }}
-        .btn-super:active {{ transform: translateY(1px); }}
-        .btn-super:hover {{ transform: translateY(-2px); box-shadow: 0 8px 25px rgba(187, 134, 252, 0.5); }}
-        .demo-calendar-row {{ display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem;
-            align-items: center; padding: .8rem 1rem; border-inline-start: 3px solid #bb86fc;
-            background: rgba(187, 134, 252, .12); border-radius: .65rem; margin-bottom: .85rem; }}
-        .demo-calendar-row strong, .demo-calendar-row span {{ display: block; overflow-wrap: anywhere; }}
-        .demo-calendar-row time {{ font-variant-numeric: tabular-nums; }}
-        .demo-signup {{ display: block; text-align: center; text-decoration: none; color: #180e24 !important; }}
-        .demo-signup-note {{ text-align: center; margin-top: .5rem; }}
-        
-        .loader-overlay {{ position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--bg); display: flex; justify-content: center; align-items: center; z-index: 9999; transition: opacity 0.5s ease; opacity: 1; pointer-events: none; }}
-        .loader-overlay.hidden {{ opacity: 0; }}
-        .spinner {{ width: 48px; height: 48px; border: 4px solid rgba(175, 133, 255, 0.18); border-left-color: var(--accent-primary); border-radius: 50%; animation: spin 1s linear infinite; }}
-        @keyframes spin {{ to {{ transform: rotate(360deg); }} }}
-        
-        .toast-msg {{
-            position: fixed;
-            bottom: max(1rem, env(safe-area-inset-bottom));
-            left: 50%;
-            width: max-content;
-            max-width: min(32rem, calc(100% - 2rem));
-            visibility: hidden;
-            transform: translate(-50%, 120%);
-            background: #166534;
-            color: white;
-            padding: 0.8rem 1.15rem;
-            border-radius: 16px;
-            text-align: center;
-            font-weight: 600;
-            box-shadow: 0 10px 30px rgba(34, 197, 94, 0.25);
-            transition: transform 0.3s ease;
-            z-index: 10000;
-        }}
-        .toast-msg.show {{ visibility: visible; transform: translate(-50%, 0); }}
-        .toast-msg.error {{ background: #991b1b; box-shadow: 0 10px 30px rgba(239, 68, 68, 0.25); }}
-        
-        @media (max-width: 480px) {{ 
-            .booking-container {{ padding: 0 10px; width: 100%; max-width: 100vw; overflow-x: hidden; }}
-            .glass-card {{ border-radius: 24px; padding: 1.25rem 1rem; margin-bottom: 1rem; width: 100%; }}
-            .header-block {{ padding: 2rem 1rem 1.5rem; border-bottom-left-radius: 24px; border-bottom-right-radius: 24px; margin-bottom: 1rem; width: 100%; }}
-            .avatar-wrapper {{ width: 64px; height: 64px; font-size: 28px; border-radius: 20px; }}
-            .btn-super {{ min-height: 48px; display: flex; align-items: center; justify-content: center; }}
-            .input-modern {{ min-height: 44px; }}
-        }}
-    </style></head>
-    <body>
-        <div class="loader-overlay{' hidden' if confirmation else ''}" id="loader"><div class="spinner"></div></div>
+    <link rel="stylesheet" href="/static/v2/booking-widget.css?v=1">
+    </head>
+    <body class="booking-widget">
         <div class="toast-msg" id="toastMsg" role="status" aria-live="polite"></div>
         
-        <div class="header-block">
-            <div class="avatar-wrapper animate-up" style="animation-delay: 0.1s;">{html.escape(biz.name[0].upper() if biz.name else 'S')}</div>
-            <h3 class="fw-bold mb-1 animate-up" style="animation-delay: 0.2s; letter-spacing: -0.03em;">{heading}</h3>
-            <p class="animate-up mb-0" style="animation-delay: 0.3s;">{intro}</p>
-            {calendar_link}
-        </div>
-        
-        <div class="booking-container">
+        <header class="booking-header">
+            <div class="booking-mast">
+                <a class="brand-v2" href="/" target="_top"><img src="/static/v2/brand.svg" alt="" width="34" height="34">SafeOrbit</a>
+                <div class="booking-tools">{language_select}{theme_toggle}</div>
+            </div>
+            <div class="booking-intro">
+                <h1>{heading}</h1>
+                <p>{intro}</p>
+                {calendar_link}
+            </div>
+        </header>
+
+        <main class="booking-container">
             {confirmation}
             <form action="{booking_action}" method="post" id="bookingForm">
-                <div class="glass-card animate-up" style="animation-delay: 0.4s;">
-                    <h5 class="section-title"><i class="fas {icon_details} text-primary opacity-75"></i> {w_l['details']}</h5>
+                <div class="glass-card">
+                    <h2 class="section-title"><i class="fas {icon_details} text-primary opacity-75" aria-hidden="true"></i> {w_l['details']}</h2>
                     <div class="mb-3">
                         <select name="service" class="input-modern" aria-label="{html.escape(l['service_single'])}" required>
                             <option value="" disabled selected hidden>Оберіть {l['service_single'].lower()}...</option>
@@ -440,14 +223,14 @@ async def render_booking_widget(
                     </div>
                 </div>
                 
-                <div class="glass-card animate-up" style="animation-delay: 0.5s;">
-                    <h5 class="section-title"><i class="fas fa-calendar-alt text-primary opacity-75"></i> {w_l['date']}</h5>
+                <div class="glass-card">
+                    <h2 class="section-title"><i class="fas fa-calendar-alt text-primary opacity-75" aria-hidden="true"></i> {w_l['date']}</h2>
                     <div id="dateCards" class="date-scroll"></div>
                     <input type="hidden" name="date" id="selectedDate" required>
                 </div>
                 
-                <div class="glass-card animate-up" style="animation-delay: 0.6s;">
-                    <h5 class="section-title"><i class="fas fa-clock text-primary opacity-75"></i> {w_l['time']}</h5>
+                <div class="glass-card">
+                    <h2 class="section-title"><i class="fas fa-clock text-primary opacity-75" aria-hidden="true"></i> {w_l['time']}</h2>
                     <div id="timeSlots" class="time-grid">
                         <div class="time-hint text-center w-100 py-3" style="grid-column: 1 / -1;">Спочатку оберіть дату</div>
                     </div>
@@ -458,16 +241,13 @@ async def render_booking_widget(
                 
                 {delivery_html}
                 
-                <div class="animate-up" style="animation-delay: 0.8s;">
-                    <button type="submit" class="btn-super"><i class="fas fa-check-circle me-2"></i>{w_l['btn']}</button>
+                <div>
+                    <button type="submit" class="btn-super"><i class="fas fa-check-circle me-2" aria-hidden="true"></i>{w_l['btn']}</button>
                 </div> 
             </form>
-        </div>
-        
+        </main>
+
         <script>
-            window.addEventListener('load', () => {{
-                setTimeout(() => {{ document.getElementById('loader').classList.add('hidden'); }}, 200);
-            }});
 
         const dateCardsContainer = document.getElementById('dateCards');
         const timeSlotsContainer = document.getElementById('timeSlots');
@@ -634,7 +414,7 @@ async def render_booking_widget(
         </script>
     </body></html>"""
     headers = {"X-Robots-Tag": "noindex"} if demo else None
-    return HTMLResponse(content=protect_forms(html_content), headers=headers)
+    return HTMLResponse(content=protect_forms(with_site_chrome(html_content)), headers=headers)
 
 
 @router.get("/{business_id}/slots")

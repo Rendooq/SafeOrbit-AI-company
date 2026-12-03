@@ -187,7 +187,7 @@ async def render_booking_widget(
     <script defer src="/static/locales/catalog.js?v=complete-locales1"></script>
     <script defer src="/static/locales/widget.js?v=demo-funnel"></script>
     <script defer src="/static/i18n.js?v=complete-locales1"></script>
-    <link rel="stylesheet" href="/static/v2/booking-widget.css?v=1">
+    <link rel="stylesheet" href="/static/v2/booking-widget.css?v=2">
     </head>
     <body class="booking-widget">
         <div class="toast-msg" id="toastMsg" role="status" aria-live="polite"></div>

@@ -28,6 +28,7 @@
 
 .booking-mast { justify-content: space-between; padding-block: 1rem; }
 .booking-mast .brand-v2 { color: var(--ui-text); text-decoration: none; }
+.booking-tools .language-select { width: auto; min-width: 7rem; max-width: none; }
 .booking-tools [data-theme-label] { display: none; }
 
 .booking-intro { padding-block: .8rem 1.65rem; }
@@ -160,5 +161,4 @@
 @media (max-width: 380px) {
   .booking-mast .brand-v2 { gap: .4rem; font-size: 1.1rem; }
   .booking-mast .brand-v2 img { width: 28px; height: 28px; }
-  .booking-tools .language-select { max-width: 93px; }
 }

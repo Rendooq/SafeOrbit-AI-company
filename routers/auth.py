@@ -394,6 +394,17 @@ async def pending_activation_page(id: int, request: Request, db: AsyncSession = 
     ))
 
 
+@router.get("/privacy", response_class=HTMLResponse)
+async def privacy_policy():
+    return HTMLResponse(render_template("auth/privacy.html", support_email=PUBLIC_SUPPORT_EMAIL))
+
+
+@router.get("/terms", response_class=HTMLResponse)
+async def service_terms():
+    offers = [(plan, name) for plan, name in PLAN_NAMES.items() if creem.offer_version(plan)]
+    return HTMLResponse(render_template("auth/service-terms.html", offers=offers, support_email=PUBLIC_SUPPORT_EMAIL))
+
+
 @router.get("/terms/subscription/{plan}", response_class=HTMLResponse)
 async def online_subscription_terms(plan: str):
     version = creem.offer_version(plan)

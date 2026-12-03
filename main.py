@@ -176,7 +176,7 @@ async def add_security_headers(request: Request, call_next):
     response.headers["X-Frame-Options"] = "SAMEORIGIN"
     response.headers["X-XSS-Protection"] = "1; mode=block"
     private_preview = request.url.path.startswith("/maket/")
-    if private_preview or request.url.path in {"/", "/login", "/register", "/maistry", "/workspace", auth.BOOKING_QR_PAGE} or request.url.path.startswith(("/pending-activation/", "/maistry/", "/workspace/", "/proposals/", "/books/", "/login/", "/register/", "/terms/subscription/")):
+    if private_preview or request.url.path in {"/", "/login", "/register", "/privacy", "/terms", "/maistry", "/workspace", auth.BOOKING_QR_PAGE} or request.url.path.startswith(("/pending-activation/", "/maistry/", "/workspace/", "/proposals/", "/books/", "/login/", "/register/", "/terms/subscription/")):
         form_actions = "'self'"
         if request.url.path in {"/login", "/register"}:
             form_actions = " ".join([form_actions, *social_auth.form_action_origins(request)])

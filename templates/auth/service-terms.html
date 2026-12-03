@@ -1,0 +1,22 @@
+{% extends "auth/base.html" %}
+{% block title %}Умови користування — SafeOrbit{% endblock %}
+{% block top_link %}<a href="/privacy">Політика конфіденційності</a>{% endblock %}
+{% block content %}
+<article class="auth-card access-card">
+  <h1>Умови користування</h1>
+  <p class="form-description">SafeOrbit надає вебкабінет для керування бізнесом і записами клієнтів.</p>
+  <section class="access-features">
+    <h2>Реєстрація та підписка</h2>
+    <p>Створення акаунта безплатне. Платний доступ оформлюється окремо. Назву й ціну тарифу та відповідні умови ви можете переглянути перед оплатою.</p>
+    <p><a href="/taryfy">Тарифи й умови підключення</a></p>
+    {% if offers %}
+    <ul>{% for plan, name in offers %}<li><a href="/terms/subscription/{{ plan }}">{{ name }}</a></li>{% endfor %}</ul>
+    {% endif %}
+  </section>
+  <section class="access-features">
+    <h2>Акаунт і підтримка</h2>
+    <p>Власник акаунта керує доступом до кабінету. Додавайте лише ті дані, які маєте право обробляти.</p>
+    <p><a href="/privacy">Політика конфіденційності</a> · <a href="mailto:{{ support_email }}">{{ support_email }}</a></p>
+  </section>
+</article>
+{% endblock %}

@@ -7,6 +7,14 @@ from sqlalchemy.orm import Mapped, mapped_column
 from models import Base
 
 
+class BusinessIdentity(Base):
+    __tablename__ = "business_identities"
+
+    provider: Mapped[str] = mapped_column(String(12), primary_key=True)
+    subject: Mapped[str] = mapped_column(String(255), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+
+
 class WorkspaceLayout(Base):
     __tablename__ = "workspace_layouts"
     business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id", ondelete="CASCADE"), primary_key=True)

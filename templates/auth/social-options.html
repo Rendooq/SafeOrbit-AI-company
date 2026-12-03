@@ -1,0 +1,22 @@
+{% if social_providers %}
+<div class="social-auth-options">
+  {% for provider in social_providers %}
+  <form action="/login/social/{{ provider }}/start" method="post">
+    <input type="hidden" name="destination" value="{{ social_destination }}">
+    {% if social_destination == "register" %}
+    <input type="hidden" name="industry" value="{{ selected_industry }}">
+    <input type="hidden" name="plan" value="{{ selected_plan }}">
+    {% endif %}
+    <button class="social-auth-button social-auth-{{ provider }}" type="submit">
+      {% if provider == "google" %}
+      <img src="/static/v2/social/google.png" width="18" height="18" alt="">
+      <span>Продовжити через Google</span>
+      {% else %}
+      <span class="sr-only">Продовжити через Apple</span>
+      {% endif %}
+    </button>
+  </form>
+  {% endfor %}
+</div>
+<p class="social-auth-divider"><span>Або за номером телефону</span></p>
+{% endif %}

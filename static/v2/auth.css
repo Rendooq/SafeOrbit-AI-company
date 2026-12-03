@@ -41,3 +41,69 @@
 .register-card .industry-summary { font-size: .92rem; line-height: 1.55; }
 .register-card .industry-summary p { margin: .35rem 0 0; }
 .register-card [hidden] { display: none !important; }
+.social-auth-options {
+  display: grid;
+  justify-items: start;
+  gap: .55rem;
+  margin-bottom: .85rem;
+}
+
+.social-auth-options form { width: min(100%, 240px); }
+
+.social-auth-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .65rem;
+  width: 100%;
+  height: 44px;
+  padding: 0 .65rem;
+  border: 1px solid #747775;
+  border-radius: 8px;
+  background-color: #fff;
+  color: #1f1f1f;
+  font: 600 14px/1.2 Manrope, system-ui, sans-serif;
+  text-align: center;
+}
+
+.social-auth-button img { flex: 0 0 18px; object-fit: contain; }
+.social-auth-google:hover { background-color: #f0f4f9; }
+.social-auth-button[aria-busy="true"] { opacity: .7; }
+
+.social-auth-apple {
+  border-color: transparent;
+  background: #fff url("/static/v2/social/apple-uk.png") center / 100% 100% no-repeat;
+}
+html:lang(en) .social-auth-apple { background-image: url("/static/v2/social/apple-en.png"); }
+html:lang(ru) .social-auth-apple { background-image: url("/static/v2/social/apple-ru.png"); }
+html:lang(pl) .social-auth-apple { background-image: url("/static/v2/social/apple-pl.png"); }
+html:lang(zh) .social-auth-apple { background-image: url("/static/v2/social/apple-zh.png"); }
+.social-auth-apple:hover { filter: brightness(.96); }
+
+.social-auth-divider {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  margin: 1rem 0 1.15rem;
+  color: var(--ui-muted);
+  font-size: .82rem;
+}
+.social-auth-divider::before, .social-auth-divider::after {
+  content: "";
+  flex: 1;
+  border-bottom: 1px solid var(--ui-border);
+}
+
+.social-registration-info {
+  padding: .8rem 1rem;
+  margin-bottom: 1.15rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 9px;
+  background: var(--ui-surface-alt);
+  color: var(--ui-text);
+  font-size: .88rem;
+  overflow-wrap: anywhere;
+}
+.social-registration-info p + p { margin-top: .25rem; }
+.social-registration-info form { margin-top: .5rem; }
+.social-registration-info .button-secondary { white-space: normal; }

@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from dependencies import get_current_user
+from models_platform import BusinessIdentity
 from models import (ActionLog, Appointment, Business, ChatLog, CreemPayment, Customer,
                     CustomerSegment, GlobalPaymentSettings, Master, MasterService,
                     MonthlyPaymentLog, NPSReview, Product, Service, User,
@@ -834,6 +835,8 @@ async def delete_business(business_id: int, user: User = Depends(get_current_use
         await db.execute(delete(CustomerSegment).where(CustomerSegment.business_id == business_id))
 
         # Delete associated users
+        user_ids = select(User.id).where(User.business_id == business_id)
+        await db.execute(delete(BusinessIdentity).where(BusinessIdentity.user_id.in_(user_ids)))
         await db.execute(delete(User).where(User.business_id == business_id))
         # Delete associated appointments
         await db.execute(delete(Appointment).where(Appointment.business_id == business_id))

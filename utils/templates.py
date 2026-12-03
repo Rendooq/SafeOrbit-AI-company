@@ -42,5 +42,5 @@ def render_template(name: str, **context) -> str:
     return protect_forms(with_site_chrome(page))
 
 
-def login_html() -> str:
-    return render_template("auth/login.html")
+def login_html(**context) -> str:
+    return render_template("auth/login.html", **context)

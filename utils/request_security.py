@@ -44,7 +44,8 @@ class RequestSecurityMiddleware(BaseHTTPMiddleware):
                     if len(body) > limit:
                         return JSONResponse({"detail": "Request too large"}, status_code=413)
                 request._body = bytes(body)
-                if (request.cookies.get("session") or request.url.path in {"/login", "/register", "/qr-dlia-onlain-zapysu"}
+                # Apple's cross-site form callback validates its own signed, browser-bound OAuth state.
+                if request.url.path != "/login/social/apple/callback" and (request.cookies.get("session") or request.url.path in {"/login", "/register", "/qr-dlia-onlain-zapysu"}
                         or request.url.path.startswith(("/maistry/", "/proposals/", "/maket/", "/login/", "/register/"))):
                     origin = request.headers.get("origin")
                     if origin:

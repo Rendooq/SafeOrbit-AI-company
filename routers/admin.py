@@ -24,6 +24,7 @@ from sqlalchemy.orm import joinedload, selectinload
 from config import LABELS, UA_TZ
 from database import get_db
 from dependencies import get_current_user
+from models_platform import BusinessIdentity
 from models import (ActionLog, Appointment, AppointmentConfirmation, Business, ChatLog, Customer,
                     CustomerSegment, GlobalPaymentSettings, Master, MasterService,
                     MonthlyPaymentLog, NPSReview, Product, Service, User, SystemUpdate, Integration, ApiKey, ApiRequestLog)
@@ -1069,6 +1070,8 @@ async def delete_branch(id: int = Form(...), user: User = Depends(get_current_us
 
         await db.execute(delete(NPSReview).where(NPSReview.business_id == id))
         await db.execute(delete(CustomerSegment).where(CustomerSegment.business_id == id))
+        user_ids = select(User.id).where(User.business_id == id)
+        await db.execute(delete(BusinessIdentity).where(BusinessIdentity.user_id.in_(user_ids)))
         await db.execute(delete(User).where(User.business_id == id))
         await db.execute(delete(Appointment).where(Appointment.business_id == id))
         await db.execute(delete(Customer).where(Customer.business_id == id))

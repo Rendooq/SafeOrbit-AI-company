@@ -9,18 +9,31 @@
   <h1 id="register-title">Створити робочий простір</h1>
   <p class="form-description">Реєстрація без оплати. Після входу ви зможете переглянути умови та придбати доступ.</p>
   <div class="steps" aria-label="Етапи реєстрації"><span class="step active" data-step-label="1"><b>1</b> Ваш бізнес</span><span class="step-line"></span><span class="step" data-step-label="2"><b>2</b> Підключення</span></div>
-  <div class="form-alert" id="auth-error" role="alert" hidden></div>
+  <div class="form-alert" id="auth-error" role="alert"{% if not social_error %} hidden{% endif %}>{{ social_error or '' }}</div>
+  {% if social_pending %}
+  <div class="social-registration-info">
+    <p>Акаунт підтверджено. Введіть назву бізнесу та оберіть напрямок роботи.</p>
+    {% if social_pending.email %}<p data-i18n-ignore>{{ social_pending.email }}</p>{% endif %}
+    <form action="/register/social/cancel" method="post"><button type="submit" class="button-secondary">Обрати інший спосіб</button></form>
+  </div>
+  {% else %}
+  {% set social_destination = "register" %}
+  {% include "auth/social-options.html" %}
+  {% endif %}
   <form action="/register" method="post" enctype="multipart/form-data" id="register-form">
     <input type="hidden" name="registration_flow" value="access">
+    {% if social_pending %}<input type="hidden" name="identity_mode" value="social">{% endif %}
     <input type="hidden" name="utm_source" value="{{ utm_source }}">
     <input type="hidden" name="utm_medium" value="{{ utm_medium }}">
     <input type="hidden" name="utm_campaign" value="{{ utm_campaign }}">
     <fieldset class="form-step" data-step="1">
       <legend class="sr-only">Ваш бізнес та акаунт</legend>
       <div class="field"><label for="business-name">Назва бізнесу</label><input id="business-name" name="name" type="text" placeholder="Наприклад, Studio North" autocomplete="organization" maxlength="160" required></div>
-      <div class="field-grid">
+      <div{% if not social_pending %} class="field-grid"{% endif %}>
         <div class="field"><label for="business-type">Напрямок роботи</label><select id="business-type" name="type" required>{% for key,industry,items,prices,plan,agreement in industries %}<option value="{{ key }}" data-plan="{{ industry.plan }}" {% if key == selected_industry %}selected{% endif %}>{{ industry.label }}</option>{% endfor %}</select></div>
+        {% if not social_pending %}
         <div class="field"><label for="register-phone">Ваш телефон</label><input id="register-phone" name="phone" type="tel" placeholder="+380 00 000 00 00" autocomplete="tel" maxlength="32" value="{{ sms_pending.phone if sms_pending else '' }}" required></div>
+        {% endif %}
       </div>
       {% if sms_required %}
       <div class="field" data-register-sms>
@@ -34,7 +47,9 @@
       </div>
       {% endif %}
       <div class="field retail-field" id="retail-category" hidden><label for="retail-subcategory">Категорія магазину</label><select id="retail-subcategory" name="retail_subcategory"><option value="clothing">Одяг / взуття</option><option value="electronics">Електроніка</option><option value="cosmetics">Косметика</option><option value="furniture">Меблі / декор</option><option value="food">Продукти харчування</option><option value="other">Інше</option></select></div>
+      {% if not social_pending %}
       <div class="field"><label for="register-password">Створіть пароль <span class="label-hint">щонайменше 8 символів</span></label><div class="input-wrap no-leading"><input id="register-password" name="password" type="password" placeholder="Надійний пароль для вашого акаунту" autocomplete="new-password" minlength="8" maxlength="1024" required><button type="button" class="password-toggle" data-password-target="register-password" aria-label="Показати пароль" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button></div></div>
+      {% endif %}
       <button class="button-primary next-step" type="button" id="continue-registration"><span>Продовжити</span><span aria-hidden="true">→</span></button>
     </fieldset>
     <fieldset class="form-step" data-step="2">

@@ -101,6 +101,30 @@ Do not commit `.env`, database files, uploads, or session secrets.
 - Existing default-password/admin or demo accounts are **not** deleted or reset
   by these fixes. Audit them before exposing an existing installation.
 
+### Google and Apple business sign-in
+
+Social sign-in is optional. Configure each provider in the production secret store.
+On SafeOrbit, the callback origin defaults to `https://safeorbit.com.pl`. To test
+using another deployment, set `SOCIAL_AUTH_ORIGIN` to that exact origin and
+allow it in the provider console. Apple web authentication requires HTTPS.
+
+| Provider | Environment variables | Production callback |
+| --- | --- | --- |
+| Google | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | `https://safeorbit.com.pl/login/social/google/callback` |
+| Apple | `APPLE_OAUTH_CLIENT_ID` (Services ID), `APPLE_OAUTH_TEAM_ID`, `APPLE_OAUTH_KEY_ID`, `APPLE_OAUTH_PRIVATE_KEY` | `https://safeorbit.com.pl/login/social/apple/callback` |
+
+Create a Google web OAuth client and configure the Google Auth Platform consent
+screen for the intended audience. For Apple, associate the Services ID with a
+primary App ID that has Sign in with Apple enabled. Register the domain and
+return URL. Store the Apple `.p8` private key as a multiline secret (escaped
+newlines also work). Keep both providers' credentials out of Git.
+
+Once enabled, the corresponding buttons appear on login and registration at
+the configured origin. A new owner still enters the business name and chooses
+the industry and plan. Existing spaces use their original login method. A
+matching provider email does not link an existing account automatically.
+Verify both providers with real owner test accounts after enabling them.
+
 ## API changes
 
 - `/api/v1/health` and `/api/v1/webhooks/events` require valid tenant API

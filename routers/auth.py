@@ -11,6 +11,7 @@ from datetime import datetime, timedelta
 from typing import Annotated, Optional
 import logging
 import re
+import secrets
 
 import httpx
 import qrcode
@@ -25,10 +26,10 @@ from sqlalchemy.orm import joinedload
 from config import SUPERADMIN_TG_BOT_TOKEN, SUPERADMIN_TG_CHAT_ID, UA_TZ
 from database import get_db
 from models import ActivationDocument, Business, CampaignVisit, CreemPayment, GlobalPaymentSettings, User
-from models_platform import CreemTermsAcceptance
+from models_platform import BusinessIdentity, CreemTermsAcceptance
 from utils.security import hash_password, verify_password
 from services.demo_workspace import DEMO_BOOKING_DAY, DEMO_BOOKING_ID, DEMO_BOOKING_PATH, DEMO_SESSION_KEY, demo_client_key, demo_workspaces
-from services import creem, marketing_funnel, phone_auth, workspace_tools
+from services import creem, marketing_funnel, phone_auth, social_auth, workspace_tools
 from services.creem_billing import accepted_offer, record_paid_checkout
 from services.workspace_catalog import INDUSTRIES, MODULES, PLAN_NAMES, allowed_modules, industry_plan
 from utils.templates import login_html, render_template
@@ -68,6 +69,14 @@ BOOKING_QR_PAGE = "/qr-dlia-onlain-zapysu"
 SALON_COST_PAGE = "/kalkuliator-sobivartosti-posluhy"
 BUSINESS_TOOLS_PAGE = "/instrumenty-dlia-biznesu"
 CAMPAIGN_SESSION_KEY = "marketing_campaign"
+SOCIAL_ERRORS = {
+    "social_retry": "Не вдалося підтвердити вхід. Спробуйте ще раз.",
+    "social_cancelled": "Вхід через зовнішній акаунт скасовано.",
+    "social_expired": "Час підтвердження сплив. Увійдіть через Google або Apple ще раз.",
+    "social_fields": "Введіть назву бізнесу та оберіть напрямок роботи.",
+    "social_exists": "Акаунт із цією адресою вже є. Увійдіть способом, яким ви його створили.",
+}
+social_limiter = AttemptLimiter(limit=16, window=300)
 
 
 def campaign_attribution(request: Request | None) -> dict[str, str]:
@@ -88,6 +97,7 @@ async def register_page(request: Request, db: AsyncSession = Depends(get_db)):
     plan1_active = settings.is_plan1_active if settings else True
     plan2_active = settings.is_plan2_active if settings else True
     preferred = request.query_params.get("plan")
+    social_pending = social_auth.pending(request)
     selected_plan = "plan2" if plan2_active and (preferred == "plan2" or not plan1_active) else "plan1"
     industries = [
         (key, industry, [MODULES[module].label for module in industry.modules], creem.advertised(industry.plan),
@@ -101,7 +111,10 @@ async def register_page(request: Request, db: AsyncSession = Depends(get_db)):
         plan1_active=plan1_active, plan2_active=plan2_active, selected_plan=selected_plan,
         industries=industries, selected_industry=request.query_params.get("industry", "barbershop"),
         standard_prices={plan: creem.advertised(plan) for plan in ("plan1", "plan2")},
-        sms_required=phone_auth.enabled(),
+        social_pending=social_pending,
+        social_providers=social_auth.enabled_providers(request) if "session" in request.scope else [],
+        social_error=SOCIAL_ERRORS.get(request.query_params.get("error")),
+        sms_required=not social_pending and phone_auth.enabled(),
         sms_pending=phone_auth.pending(request, phone_auth.SIGNUP_BUSINESS) if "session" in request.scope else None,
         **campaign_attribution(request),
     ))
@@ -139,7 +152,7 @@ async def registration_progress(request: Request, step: str = Form(""), db: Asyn
 
 
 @router.post("/register")
-async def register_post(request: Request, background_tasks: BackgroundTasks, name: str = Form(...), phone: str = Form(...), password: str = Form(...), type: str = Form(...), retail_subcategory: str = Form(None), payment_country: str = Form("ua"), plan_type: str = Form("plan1"), terms_accepted: str = Form(""), applied_promo: Optional[str] = Form(None), utm_source: Optional[str] = Form(None), utm_medium: Optional[str] = Form(None), utm_campaign: Optional[str] = Form(None), receipt: Optional[UploadFile] = File(None), nda_file: Optional[UploadFile] = File(None), contract_file: Optional[UploadFile] = File(None), db: AsyncSession = Depends(get_db), registration_flow: Annotated[str, Form()] = "", sms_code: Annotated[str, Form()] = ""):
+async def register_post(request: Request, background_tasks: BackgroundTasks, name: str = Form(...), phone: str = Form(""), password: str = Form(""), type: str = Form(...), retail_subcategory: str = Form(None), payment_country: str = Form("ua"), plan_type: str = Form("plan1"), terms_accepted: str = Form(""), applied_promo: Optional[str] = Form(None), utm_source: Optional[str] = Form(None), utm_medium: Optional[str] = Form(None), utm_campaign: Optional[str] = Form(None), receipt: Optional[UploadFile] = File(None), nda_file: Optional[UploadFile] = File(None), contract_file: Optional[UploadFile] = File(None), db: AsyncSession = Depends(get_db), registration_flow: Annotated[str, Form()] = "", sms_code: Annotated[str, Form()] = "", identity_mode: Annotated[str, Form()] = ""):
     async def registration_error(reason):
         await marketing_funnel.record_signup_error(request, db, reason)
         return RedirectResponse(f"/register?error={reason}", status_code=303)
@@ -149,13 +162,26 @@ async def register_post(request: Request, background_tasks: BackgroundTasks, nam
     if not registration_limiter.allow(remote):
         return await registration_error("rate")
     name, phone = name.strip(), normalize_username(phone)
-    sms_required = phone_auth.enabled()
+    social = social_auth.pending(request) if identity_mode == "social" else None
+    if identity_mode == "social" and (not social or registration_flow != "access"):
+        return await registration_error("social_expired")
+    if social:
+        existing_owner = await social_owner(db, social["provider"], social["subject"])
+        if existing_owner:
+            return finish_sign_in(request, existing_owner)
+    sms_required = not social and phone_auth.enabled()
     phone = phone_auth.normalize_phone(phone) if sms_required else phone
-    if not name or len(name) > 160 or not re.fullmatch(r"\+?[0-9]{7,15}", phone) or len(password) < 8 or len(password) > 1024 or type not in INDUSTRIES:
+    if not name or len(name) > 160 or type not in INDUSTRIES:
+        return await registration_error("social_fields" if social else "fields")
+    if not social and (not re.fullmatch(r"\+?[0-9]{7,15}", phone) or not 8 <= len(password) <= 1024):
         return await registration_error("fields")
     if terms_accepted != "yes":
         return await registration_error("terms")
-    if not sms_required and await db.scalar(select(User.id).where(User.username == phone)):
+    username = ((social["email"] or f'{social["provider"]}-{uuid4().hex}') if social else phone)
+    if social:
+        if await db.scalar(select(User.id).where(User.username == username)):
+            return await registration_error("social_exists")
+    elif not sms_required and await db.scalar(select(User.id).where(User.username == username)):
         return await registration_error("exists")
     settings = await db.scalar(select(GlobalPaymentSettings).where(GlobalPaymentSettings.id == 1))
     if plan_type not in creem.PLAN_PRICES:
@@ -244,7 +270,7 @@ async def register_post(request: Request, background_tasks: BackgroundTasks, nam
     links = [f"/{path.relative_to(ROOT).as_posix()}" for path in saved]
     nda_url, contract_url, receipt_url = (links + [None] * 3)[:3]
     try:
-        password_hash = await run_in_threadpool(hash_password, password)
+        password_hash = await run_in_threadpool(hash_password, secrets.token_urlsafe(32) if social else password)
     except Exception:
         await remove_documents(saved)
         await db.rollback()
@@ -254,14 +280,22 @@ async def register_post(request: Request, background_tasks: BackgroundTasks, nam
     try:
         db.add(nb)
         await db.flush()
-        nu = User(username=phone, password=password_hash, role="owner", business_id=nb.id)
+        nu = User(username=username, password=password_hash, role="owner", business_id=nb.id)
         db.add(nu)
+        if social:
+            await db.flush()
+            db.add(BusinessIdentity(provider=social["provider"], subject=social["subject"], user_id=nu.id))
         db.add_all(CreemPayment(id=uuid4().hex, business_id=nb.id, product_id=charge.product_id,
                                cents=charge.cents, recurring=charge.recurring) for charge in charges)
         await db.commit()
     except IntegrityError:
         await db.rollback()
         await remove_documents(saved)
+        if social:
+            existing_owner = await social_owner(db, social["provider"], social["subject"])
+            if existing_owner:
+                return finish_sign_in(request, existing_owner)
+            return await registration_error("social_exists")
         return await registration_error("exists")
     except Exception:
         await db.rollback()
@@ -282,7 +316,8 @@ async def register_post(request: Request, background_tasks: BackgroundTasks, nam
         if online:
             plan_name = PLAN_NAMES.get(plan_type, plan_type)
             (_, setup), (_, monthly) = creem.PLAN_PRICES[plan_type]
-            msg = f"Нова заявка SafeOrbit\nБізнес: {name}\nТелефон: {phone}\n{plan_name} · Creem\nПідписка: €{monthly / 100:.2f}/міс"
+            contact = (f'Вхід: {social_auth.PROVIDER_NAMES[social["provider"]]}' if social else f"Телефон: {phone}")
+            msg = f"Нова заявка SafeOrbit\nБізнес: {name}\n{contact}\n{plan_name} · Creem\nПідписка: €{monthly / 100:.2f}/міс"
             if setup:
                 msg += f"\nПідключення: €{setup / 100:.2f}"
         elif plan_type == "plan1":
@@ -774,8 +809,92 @@ async def business_tools_page(request: Request, db: AsyncSession = Depends(get_d
 
 
 @router.get("/login", response_class=HTMLResponse)
-async def login_page():
-    return HTMLResponse(login_html())
+async def login_page(request: Request):
+    return HTMLResponse(login_html(
+        social_providers=social_auth.enabled_providers(request),
+        social_error=SOCIAL_ERRORS.get(request.query_params.get("error")),
+    ))
+
+
+async def social_owner(db, provider, subject):
+    return await db.scalar(
+        select(User).join(BusinessIdentity, BusinessIdentity.user_id == User.id)
+        .options(joinedload(User.business))
+        .where(BusinessIdentity.provider == provider, BusinessIdentity.subject == subject,
+               User.role == "owner", User.business_id.is_not(None))
+    )
+
+
+@router.post(f"{social_auth.PREFIX}/{{provider}}/start")
+async def start_social(
+    request: Request, provider: str, destination: str = Form("login"),
+    industry: str = Form(""), plan: str = Form(""),
+):
+    settings = social_auth.provider_for(request, provider)
+    if not settings:
+        raise HTTPException(404)
+    base = "/register" if destination == "register" else "/login"
+    if not social_limiter.allow(request.client.host if request.client else "unknown"):
+        return RedirectResponse(base + "?error=rate", status_code=303)
+    location, flow = social_auth.begin(
+        settings, destination=base, industry=industry if industry in INDUSTRIES else "",
+        plan=plan if plan in {"plan1", "plan2"} else "", campaign=campaign_attribution(request),
+        visit=request.session.get(marketing_funnel.VISIT_SESSION_KEY),
+    )
+    response = RedirectResponse(location, status_code=303)
+    response.set_cookie(**social_auth.cookie_options(request, provider), value=flow, max_age=social_auth.FLOW_TTL)
+    return response
+
+
+async def complete_social(request, provider, values, db):
+    settings = social_auth.provider_for(request, provider)
+    if not settings:
+        raise HTTPException(404)
+    try:
+        flow = social_auth.read_flow(request, settings, values.get("state"))
+    except social_auth.SocialAuthError:
+        return RedirectResponse("/login?error=social_retry", status_code=303)
+
+    if values.get("error"):
+        response = RedirectResponse(flow["destination"] + "?error=social_cancelled", status_code=303)
+    else:
+        try:
+            identity = await social_auth.exchange(settings, values.get("code"), flow)
+        except social_auth.SocialAuthError:
+            response = RedirectResponse(flow["destination"] + "?error=social_retry", status_code=303)
+        else:
+            owner = await social_owner(db, provider, identity.subject)
+            if owner:
+                response = finish_sign_in(request, owner)
+            else:
+                request.session.clear()
+                if flow["campaign"]:
+                    request.session[CAMPAIGN_SESSION_KEY] = flow["campaign"]
+                if flow["visit"]:
+                    request.session[marketing_funnel.VISIT_SESSION_KEY] = flow["visit"]
+                social_auth.set_pending(request, settings, identity)
+                options = {key: flow[key] for key in ("industry", "plan") if flow[key]}
+                response = RedirectResponse("/register" + ("?" + urlencode(options) if options else ""), status_code=303)
+    response.delete_cookie(**social_auth.cookie_options(request, provider))
+    return response
+
+
+@router.get(f"{social_auth.PREFIX}/google/callback")
+async def google_callback(request: Request, db: AsyncSession = Depends(get_db)):
+    return await complete_social(request, "google", request.query_params, db)
+
+
+@router.post(f"{social_auth.PREFIX}/apple/callback")
+async def apple_callback(request: Request, db: AsyncSession = Depends(get_db)):
+    if request.headers.get("content-type", "").split(";", 1)[0] != "application/x-www-form-urlencoded":
+        raise HTTPException(415)
+    return await complete_social(request, "apple", await request.form(), db)
+
+
+@router.post("/register/social/cancel")
+async def cancel_social(request: Request):
+    request.session.pop(social_auth.PENDING, None)
+    return RedirectResponse("/register", status_code=303)
 
 
 demo_limiter = AttemptLimiter(limit=6)

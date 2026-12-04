@@ -104,7 +104,7 @@ async def ai_settings_page(request: Request, user: User = Depends(get_current_us
                     <label class="form-label text-white">Токен особистого бота</label>
                     <input name="bot_token" class="glass-input" value="{html.escape(master.personal_bot_token or '')}" placeholder="123456:ABC-DEF...">
                     <div class="small mt-3 opacity-50"><i class="fas fa-circle-info me-2"></i>Створіть бота в <a href="https://t.me/BotFather" target="_blank" class="text-white">@BotFather</a>. Він відповідатиме на ваші питання (напр. "Який графік?").</div>
-                    <div class="mt-3 p-2 rounded-3" style="background: rgba(0,0,0,0.2); border: 0.5px solid var(--glass-border);"><code style="font-size: 11px; color: var(--accent-primary);">{webhook_url}</code></div>
+                    <div class="mt-3 p-2 rounded-3 settings-webhook"><code>{webhook_url}</code></div>
                 </div>
                 <div class="mb-5">
                     <label class="form-label text-white">Новий пароль</label>
@@ -295,8 +295,8 @@ async def ai_settings_page(request: Request, user: User = Depends(get_current_us
         """
 
     content = f"""
-    <div class="glass-card mb-4 p-2 d-inline-flex">
-        <ul class="nav nav-pills" id="pills-tab" role="tablist" style="gap: 8px;">
+    <div class="glass-card mb-4 p-2 settings-navigation">
+        <ul class="nav nav-pills" id="pills-tab" role="tablist">
             <li class="nav-item"><button class="nav-link active rounded-pill px-4 fw-600" data-bs-toggle="pill" data-bs-target="#pills-ai">🤖 ШІ Асистент</button></li>
             <li class="nav-item"><button class="nav-link rounded-pill px-4 fw-600" data-bs-toggle="pill" data-bs-target="#pills-masters">{l['masters']}</button></li>
             <li class="nav-item"><button class="nav-link rounded-pill px-4 fw-600" data-bs-toggle="pill" data-bs-target="#pills-services">{l['services']}</button></li>
@@ -1375,121 +1375,27 @@ async def update_customer(
 
 
 @router.get("/finance", response_class=HTMLResponse)
-async def finance_page(error: str = "", user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    if not user or user.role not in ["owner", "admin", "manager"]: return RedirectResponse("/", status_code=303)
-    is_demo = getattr(user, "is_demo_workspace", False)
-    products = (await db.execute(select(Product).where(Product.business_id == user.business_id).order_by(desc(Product.id)))).scalars().all()
+async def finance_page(error: str = "", user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db),
+                       msg: str = ""):
+    if not user or user.role not in {"owner", "admin", "manager"}:
+        return RedirectResponse("/", status_code=303)
+    products = (await db.scalars(select(Product).where(Product.business_id == user.business_id)
+                                 .order_by(Product.id.desc()))).all()
+    inventory = []
+    for product in products:
+        try:
+            variants = json.loads(product.variants or "[]")
+        except (ValueError, TypeError):
+            variants = []
+        inventory.append((product, [row for row in variants if isinstance(row, dict)] if isinstance(variants, list) else []))
     error_message = {
         "image": "Завантажте фото PNG, JPEG або WebP до 5 МБ.",
         "fields": "Перевірте назву, ціну та залишок товару.",
     }.get(error)
-    photo_field = "" if is_demo else """
-        <div class="mb-4">
-            <label for="product-photo" class="form-label">Фото товару</label>
-            <input id="product-photo" type="file" name="image" class="form-control" accept="image/*">
-        </div>
-    """
-    
-    rows = ""
-    for p in products:
-        variants_html = ""
-        if p.variants:
-            try:
-                variants = json.loads(p.variants)
-                variants_html = "<ul class='list-unstyled mb-0 small text-muted'>"
-                for v in variants:
-                    variants_html += f"<li>{html.escape(str(v.get('color', '')))} {html.escape(str(v.get('size', '')))}: {html.escape(str(v.get('stock', 0)))} шт.</li>"
-                variants_html += "</ul>"
-            except:
-                variants_html = "<span class='small text-danger'>Помилка варіантів</span>"
-
-        img_tag = f"<img src='{p.image_url}' style='width: 48px; height: 48px; object-fit: cover; border-radius: 12px; border: 1px solid var(--glass-border);'>" if getattr(p, 'image_url', None) else "<div style='width: 48px; height: 48px; border-radius: 12px; background: rgba(255,255,255,0.05); border: 1px solid var(--glass-border); display: flex; align-items: center; justify-content: center;'><i class='fas fa-image text-white-50'></i></div>"
-
-        rows += f"""
-        <tr>
-            <td>{img_tag}</td>
-            <td><span class="text-muted">{html.escape(p.sku or '-')}</span></td>
-            <td class="fw-bold">{html.escape(p.name)}</td>
-            <td>{variants_html}</td>
-            <td>{p.stock} шт.</td>
-            <td class="text-success fw-bold">{p.unit_cost} грн</td>
-            <td class="text-end">
-                 <form action='/admin/delete-product' method='post' style='display:inline' onsubmit="return confirm(window.SafeOrbitI18N?.translate('Видалити товар?') ?? 'Видалити товар?');">
-                    <input type='hidden' name='id' value='{p.id}'>
-                    <button class='btn btn-glass btn-sm'><i class="fas fa-trash text-danger"></i></button>
-                </form>
-            </td>
-        </tr>"""
-        
-    content = f"""
-    <div class="row g-4">
-        <div class="col-lg-5">
-            <div class="glass-card p-4">
-                <h5 class="fw-800 text-white mb-4"><i class="fas fa-plus-circle text-primary me-2"></i>Додати новий товар</h5>
-                {f'<p class="alert alert-danger" role="alert">{error_message}</p>' if error_message else ""}
-                <form action="/admin/add-product" method="post" enctype="multipart/form-data">
-                    <div class="mb-3">
-                        <label class="form-label">Назва товару</label>
-                        <input name="name" class="glass-input" placeholder="Напр. Шампунь 'Сила Вовка'" required>
-                    </div>
-                    <div class="row g-3 mb-3">
-                        <div class="col-6">
-                            <label class="form-label">Артикул (SKU)</label>
-                            <input name="sku" class="glass-input" placeholder="SH-001">
-                        </div>
-                        <div class="col-6">
-                            <label class="form-label">Ціна продажу (грн)</label>
-                            <input name="unit_cost" type="number" min="0" step="0.01" class="glass-input" placeholder="0.00" required>
-                        </div>
-                    </div>
-                    
-                    {photo_field}
-                    
-                    <div class="p-3 rounded-4" style="background: rgba(255,255,255,0.02); border: 0.5px solid var(--glass-border);">
-                        <h6 class="fw-800 text-white mb-3">Варіанти товару (колір, розмір, кількість)</h6>
-                        <div id="variants-container">
-                            <!-- JS will add variant rows here -->
-                        </div>
-                        <button type="button" class="btn-glass py-2 px-3 mt-2" onclick="addVariantRow()">
-                            <i class="fas fa-plus me-2 text-primary"></i>Додати варіант
-                        </button>
-                    </div>
-
-                    <button type="submit" class="btn-primary-glow w-100 py-3 mt-4">Додати товар на склад</button>
-                </form>
-            </div>
-        </div>
-        <div class="col-lg-7">
-            <div class="glass-card p-4">
-                <h5 class="fw-800 text-white mb-4"><i class="fas fa-boxes-stacked text-success me-2"></i>Склад та Товари</h5>
-                <div class="table-responsive w-full overflow-x-auto whitespace-nowrap block">
-                    <table class="glass-table">
-                        <thead><tr><th>Фото</th><th>Артикул</th><th>Назва</th><th>Варіанти</th><th>Загалом</th><th>Ціна</th><th class="text-end">Дії</th></tr></thead>
-                        <tbody>{rows if rows else '<tr><td colspan="7" class="text-center py-5 text-muted">Товарів ще немає</td></tr>'}</tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-    </div>
-    """
-    scripts = """
-    <script>
-    function addVariantRow() {
-        const container = document.getElementById('variants-container');
-        const newRow = document.createElement('div');
-        newRow.className = 'row g-2 mb-2 align-items-center';
-        newRow.innerHTML = `
-            <div class="col-4"><input name="variant_color" class="glass-input" placeholder="Колір"></div>
-            <div class="col-4"><input name="variant_size" class="glass-input" placeholder="Розмір/Об'єм"></div>
-            <div class="col-3"><input name="variant_stock" type="number" min="0" max="1000000" class="glass-input" placeholder="К-сть" value="1"></div>
-            <div class="col-1 text-end"><button type="button" class="btn btn-glass btn-sm" onclick="this.parentElement.parentElement.remove()"><i class="fas fa-times text-danger"></i></button></div>
-        `;
-        container.appendChild(newRow);
-    }
-    document.addEventListener('DOMContentLoaded', addVariantRow); // Add one row by default
-    </script>
-    """
-    return get_layout(content, user, "fin", scripts)
+    message = {"added": "Товар додано.", "deleted": "Товар видалено."}.get(msg)
+    content = render_template("app/inventory.html", inventory=inventory, error=error_message, message=message,
+                              is_demo=getattr(user, "is_demo_workspace", False))
+    return get_layout(content, user, "fin")
 
 
 @router.get("/logs", response_class=HTMLResponse)
@@ -1608,10 +1514,10 @@ async def chats_page(user: User = Depends(get_current_user), db: AsyncSession = 
     if not user or user.role not in ["owner", "admin", "manager", "master"]: return RedirectResponse("/", status_code=303)
     
     content = f"""
-    <div class="glass-card p-0 overflow-hidden d-flex" style="height: 75vh; border-radius: 32px;">
+    <div class="glass-card p-0 overflow-hidden chat-workspace">
         <!-- Sidebar List -->
-        <div style="width: 320px; border-right: 1px solid var(--glass-border); display: flex; flex-direction: column; background: rgba(0,0,0,0.2);">
-            <div class="p-4 border-bottom" style="border-color: var(--glass-border) !important;">
+        <div class="chat-sidebar">
+            <div class="p-3 border-bottom" style="border-color: var(--glass-border) !important;">
                 <h5 class="fw-800 text-white m-0"><i class="fas fa-comments text-primary me-2"></i>Діалоги</h5>
             </div>
             <div id="chat-list" class="overflow-auto flex-grow-1 p-3 d-flex flex-column gap-2" style="scrollbar-width: none;">
@@ -1620,14 +1526,14 @@ async def chats_page(user: User = Depends(get_current_user), db: AsyncSession = 
         </div>
         
         <!-- Main Chat Window -->
-        <div class="flex-grow-1 d-flex flex-column position-relative bg-transparent">
+        <div class="chat-thread">
             <!-- Chat Header -->
             <div id="chat-header" class="p-3 border-bottom d-flex align-items-center justify-content-between" style="border-color: var(--glass-border) !important; background: rgba(255,255,255,0.02);">
-                <div class="d-flex align-items-center gap-3">
-                    <div id="chat-avatar" class="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold" style="width: 44px; height: 44px; background: linear-gradient(135deg, var(--accent-primary), var(--accent-pink)); display: none !important;"></div>
+                <div class="d-flex align-items-center gap-2">
+                    <div id="chat-avatar" class="rounded-circle align-items-center justify-content-center fw-bold" hidden><i class="fas fa-user" aria-hidden="true"></i></div>
                     <div>
                         <h6 id="chat-title" class="fw-800 text-white m-0">Оберіть діалог</h6>
-                        <small id="chat-subtitle" class="text-muted opacity-75">Зі списку ліворуч</small>
+                        <small id="chat-subtitle" class="text-muted">Зі списку діалогів</small>
                     </div>
                 </div>
                 <div id="chat-actions" style="display: none;">
@@ -1636,7 +1542,7 @@ async def chats_page(user: User = Depends(get_current_user), db: AsyncSession = 
             </div>
             
             <!-- Chat Messages -->
-            <div id="chat-messages" class="flex-grow-1 p-4 overflow-auto d-flex flex-column gap-3" style="background: rgba(0,0,0,0.15);">
+            <div id="chat-messages" class="flex-grow-1 p-3 overflow-auto d-flex flex-column gap-3">
                 <div class="text-center m-auto text-muted opacity-50">
                     <i class="fas fa-comment-dots fa-4x mb-3"></i>
                     <h5 class="fw-bold">Тут буде історія листування</h5>
@@ -1647,8 +1553,8 @@ async def chats_page(user: User = Depends(get_current_user), db: AsyncSession = 
             <div id="chat-input-area" class="p-3 border-top" style="border-color: var(--glass-border) !important; background: rgba(255,255,255,0.02); display: none;">
                 <form id="chat-form" class="d-flex gap-2" onsubmit="sendChatMessage(event)">
                     <input type="hidden" id="current_session_id">
-                    <input type="text" id="message_input" class="glass-input flex-grow-1" placeholder="Введіть повідомлення як адміністратор..." autocomplete="off" required>
-                    <button type="submit" class="btn-primary-glow px-4 py-2" style="border-radius: 16px;"><i class="fas fa-paper-plane"></i></button>
+                    <input type="text" id="message_input" class="glass-input" aria-label="Повідомлення" placeholder="Повідомлення" autocomplete="off" required>
+                    <button type="submit" class="btn-primary-glow" aria-label="Надіслати"><i class="fas fa-paper-plane" aria-hidden="true"></i></button>
                 </form>
             </div>
         </div>
@@ -1675,8 +1581,10 @@ async def chats_page(user: User = Depends(get_current_user), db: AsyncSession = 
                 const icon = isTg ? '<i class="fab fa-telegram text-info"></i>' : '<i class="fas fa-globe text-primary"></i>';
                 const activeClass = s.id === activeSessionId ? 'active' : '';
                 
-                const item = document.createElement('div');
+                const item = document.createElement('button');
+                item.type = 'button';
                 item.className = 'chat-list-item ' + activeClass;
+                item.setAttribute('aria-pressed', String(s.id === activeSessionId));
                 item.innerHTML = `
                     <div class="d-flex justify-content-between align-items-center mb-1">
                         <span class="fw-bold text-white text-truncate">${icon} Клієнт</span>
@@ -1690,14 +1598,15 @@ async def chats_page(user: User = Depends(get_current_user), db: AsyncSession = 
             });
         } catch(e) {
             console.error('Error loading sessions', e);
+            const list = document.getElementById('chat-list');
+            if (!list.querySelector('.chat-list-item')) list.innerHTML = '<div class="p-3 text-danger" role="status">Помилка завантаження</div>';
         }
     }
     
     async function openChat(sessionId, source) {
         activeSessionId = sessionId;
         document.getElementById('current_session_id').value = sessionId;
-        document.getElementById('chat-avatar').style.setProperty('display', 'flex', 'important');
-        document.getElementById('chat-avatar').innerHTML = '<i class="fas fa-user"></i>';
+        document.getElementById('chat-avatar').hidden = false;
         document.getElementById('chat-title').innerText = 'Діалог з клієнтом';
         document.getElementById('chat-subtitle').innerText = 'ID: ' + sessionId.substring(0, 12) + '...';
         
@@ -1705,6 +1614,7 @@ async def chats_page(user: User = Depends(get_current_user), db: AsyncSession = 
         badge.innerHTML = source.includes('Telegram') ? '<i class="fab fa-telegram me-1"></i> Telegram' : '<i class="fas fa-globe me-1"></i> Віджет';
         document.getElementById('chat-actions').style.display = 'block';
         document.getElementById('chat-input-area').style.display = 'block';
+        if (matchMedia('(max-width: 700px)').matches) document.getElementById('chat-header').scrollIntoView({block: 'start'});
         
         loadSessions(); // Re-render list to highlight active
         
@@ -1714,6 +1624,7 @@ async def chats_page(user: User = Depends(get_current_user), db: AsyncSession = 
         try {
             const res = await fetch(`/admin/api/chat-history/${encodeURIComponent(sessionId)}`);
             const messages = await res.json();
+            if (sessionId !== activeSessionId) return;
             msgContainer.innerHTML = '';
             
             messages.forEach(m => {
@@ -1722,15 +1633,18 @@ async def chats_page(user: User = Depends(get_current_user), db: AsyncSession = 
                 const bubbleClass = isUser ? 'user' : 'assistant';
                 const senderName = isUser ? 'Клієнт' : 'AI / Менеджер';
                 
-                msgContainer.innerHTML += `
-                <div class="d-flex flex-column ${align}" style="max-width: 80%;">
-                    <span class="small text-muted mb-1 px-2" style="font-size: 10px;">${senderName} • ${m.time}</span>
-                    <div class="chat-bubble ${bubbleClass}">${m.content}</div>
-                </div>`;
+                const row = document.createElement('div');
+                row.className = 'chat-message d-flex flex-column ' + align;
+                row.innerHTML = `
+                    <span class="small text-muted mb-1 px-2"></span>
+                    <div class="chat-bubble ${bubbleClass}" data-i18n-ignore></div>`;
+                row.firstElementChild.textContent = senderName + ' • ' + m.time;
+                row.lastElementChild.textContent = m.content;
+                msgContainer.appendChild(row);
             });
             msgContainer.scrollTop = msgContainer.scrollHeight;
         } catch(e) {
-            msgContainer.innerHTML = '<div class="text-center text-danger">Помилка завантаження</div>';
+            if (sessionId === activeSessionId) msgContainer.innerHTML = '<div class="text-center text-danger">Помилка завантаження</div>';
         }
     }
     
@@ -1744,7 +1658,7 @@ async def chats_page(user: User = Depends(get_current_user), db: AsyncSession = 
         input.value = '';
         const msgContainer = document.getElementById('chat-messages');
         msgContainer.innerHTML += `
-        <div class="d-flex flex-column align-self-end" style="max-width: 80%;">
+        <div class="chat-message d-flex flex-column align-self-end">
             <span class="small text-muted mb-1 px-2" style="font-size: 10px;">Ви • Щойно</span>
             <div class="chat-bubble assistant" data-i18n-ignore></div>
         </div>`;
@@ -1786,7 +1700,7 @@ async def api_chat_sessions(user: User = Depends(get_current_user), db: AsyncSes
 async def api_chat_history(session_id: str, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     if not user: return []
     logs = (await db.execute(select(ChatLog).where(and_(ChatLog.business_id == user.business_id, ChatLog.user_identifier == session_id)).order_by(ChatLog.created_at))).scalars().all()
-    return [{"role": l.role, "content": html.escape(l.content), "time": l.created_at.strftime('%H:%M')} for l in logs]
+    return [{"role": log.role, "content": log.content, "time": log.created_at.strftime('%H:%M')} for log in logs]
 
 @router.post("/api/chat-send")
 async def api_chat_send(session_id: str = Form(...), message: str = Form(...), user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
@@ -2313,7 +2227,7 @@ async def help_page(user: User = Depends(get_current_user)):
             <a href="https://t.me/SaaSDevelop" target="_blank" class="btn-primary-glow px-4 py-2 mt-3"><i class="fab fa-telegram me-2"></i>Написати в підтримку</a>
         </div>
         
-        <div class="d-flex gap-2 mb-4 overflow-auto pb-2" style="scrollbar-width: none;" id="faq-categories">
+        <div class="d-flex flex-wrap gap-2 mb-4" id="faq-categories">
             <button class="btn-glass active faq-cat-btn" onclick="filterFaq('all', this)">Всі</button>
             <button class="btn-glass faq-cat-btn" onclick="filterFaq('start', this)">🚀 Початок роботи</button>
             <button class="btn-glass faq-cat-btn" onclick="filterFaq('messengers', this)">📱 Месенджери</button>
@@ -2335,32 +2249,31 @@ async def help_page(user: User = Depends(get_current_user)):
     scripts = """
     <style>
     #faqAccordion .accordion-item {
-        background: rgba(255,255,255,0.02);
-        border: 1px solid var(--glass-border);
+        background: var(--ui-surface);
+        border: 1px solid var(--ui-border);
         border-radius: 16px !important;
         margin-bottom: 12px;
         overflow: hidden;
     }
     #faqAccordion .accordion-button {
         background: transparent;
-        color: #fff;
+        color: var(--ui-text);
         font-weight: 600;
         box-shadow: none;
         padding: 16px 20px;
     }
     #faqAccordion .accordion-button:not(.collapsed) {
-        background: rgba(255,255,255,0.05);
-        color: var(--accent-primary);
+        background: var(--ui-accent-soft);
+        color: var(--ui-accent);
     }
-    #faqAccordion .accordion-button::after {
-        filter: invert(1);
-    }
+    #faqAccordion .accordion-button::after { filter: none; }
+    [data-theme="dark"] #faqAccordion .accordion-button::after { filter: invert(1); }
     #faqAccordion .accordion-body {
-        color: rgba(255,255,255,0.7);
+        color: var(--ui-text);
         font-size: 14px;
         line-height: 1.6;
         padding: 20px;
-        border-top: 1px solid rgba(255,255,255,0.05);
+        border-top: 1px solid var(--ui-border);
     }
     </style>
     <script>

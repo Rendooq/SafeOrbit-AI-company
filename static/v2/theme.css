@@ -111,6 +111,12 @@ html body.radical-workspace :is(.swal2-popup,.swal2-title,.swal2-html-container)
 html body.radical-workspace [style*="border-color: rgba(255" i]{border-color:var(--ui-border)!important}
 html body.radical-workspace .bg-primary.bg-opacity-10{
   background:var(--ui-accent-soft)!important;color:var(--ui-accent)!important}
+html body.radical-workspace .skip-link{background:#8d361e;color:#fff}
+html body.radical-workspace .badge.bg-secondary{background:var(--ui-surface-alt)!important;color:var(--ui-text)!important}
+html body.radical-workspace .btn-close{
+  filter:none!important;opacity:.7!important;width:44px!important;height:44px;
+  min-height:44px!important;flex:0 0 44px;padding:0!important
+}
 html[data-theme="dark"] .radical-workspace .btn-close{filter:invert(1)!important;opacity:.8!important}
 html body.radical-workspace :is(.so-i18n-select,.so-currency-select){
   color:var(--ui-text)!important;background:var(--ui-surface)!important;border-color:var(--ui-border)!important}
@@ -136,6 +142,7 @@ html body.radical-workspace :is(.fc a,.custom-calendar .weekday,.custom-calendar
 html body.radical-workspace .custom-calendar .day.selected{color:var(--ui-accent)!important;background:var(--ui-accent-soft)!important}
 html body.radical-workspace .alert-warning{color:var(--ui-warning)!important;background:var(--ui-warning-bg)!important;border-color:var(--ui-border)!important}
 html body.radical-workspace .alert-danger{color:var(--ui-danger)!important;background:var(--ui-danger-bg)!important;border-color:var(--ui-border)!important}
+html body.radical-workspace .alert-info{color:var(--ui-info)!important;background:var(--ui-info-bg)!important;border-color:var(--ui-border)!important}
 /* Inherit semantic colors for light-text legacy inline decorations. */
 html body.radical-workspace [style*="color: rgba(255" i],
 html body.radical-workspace [style*="color:#fff" i],
@@ -156,6 +163,7 @@ html .auth-page :is(.form-description,.label-hint,.login-note,.signup-note,.auth
 html .auth-page :is(input:not([type=checkbox]):not([type=radio]),select,.plan-card,.pending-ticket,
   .payment-details,.button-secondary){background:var(--ui-surface-alt)!important;color:var(--ui-text)!important;border-color:var(--ui-border)!important}
 html .auth-page input::placeholder{color:var(--ui-muted)!important}
+html .auth-page .login-note-icon{color:var(--ui-positive)!important}
 html .auth-page .plan-card:has(input:checked){background:var(--ui-accent-soft)!important;border-color:var(--ui-accent)!important}
 html .auth-page .plan-card:has(input:checked) .radio-dot{border-color:var(--ui-accent)!important}
 html .auth-page :is(.button-primary,.step.active b){background:#bb3715!important;border-color:#bb3715!important;color:#fff!important}
@@ -308,4 +316,29 @@ html body.radical-workspace .status-pill.confirmed{
   .marketing-v2 .industry-strip strong{font-size:.8125rem}
   .language-select,
   html body.radical-workspace .workspace-topbar .so-i18n-select{font-size:.8125rem!important}
+  .language-select{width:105px;max-width:none;padding-inline:6px}
+  .platform:not(.customer-account) .mast {
+    display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:.45rem;
+  }
+  .platform:not(.customer-account) .mast .platform-brand{grid-column:1;justify-self:start}
+  .platform:not(.customer-account) .mast .language-select{grid-column:2;width:105px;min-width:0;padding-inline:6px}
+  .platform:not(.customer-account) .mast .theme-toggle{grid-column:3}
+  .platform:not(.customer-account) .mast nav{
+    grid-column:1/-1;grid-row:2;min-width:0;width:100%;margin:0;gap:.5rem .75rem;flex-wrap:wrap
+  }
+}
+@media(max-width:435px){
+  .marketing-v2 .site-nav .nav-actions{flex-wrap:wrap}
+  .platform.customer-account .platform-header .mast{
+    display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:.38rem;
+  }
+  .platform.customer-account .mast nav{grid-column:1/-1;grid-row:2;margin:0;flex-wrap:wrap}
+  .platform.customer-account .mast select.language-select{min-width:105px;max-width:105px;padding-inline:6px}
+}
+@media(max-width:360px){
+  .studio-home .masthead .brand-v2{font-size:1.04rem;gap:6px}
+  .studio-home .masthead .brand-v2 img{width:24px;height:24px}
+  .studio-home .mast-tools .language-select{width:100px;max-width:100px;padding-inline:5px}
+  .studio-home .mast-tools .theme-toggle,
+  .studio-home .mast-tools .mobile-menu summary{width:37px;min-width:37px}
 }

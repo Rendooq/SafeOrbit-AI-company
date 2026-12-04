@@ -1,0 +1,75 @@
+<link rel="stylesheet" href="/static/v2/inventory.css?v=1">
+<script src="/static/saas/inventory.js?v=1" defer></script>
+{% macro variant(removable=false) %}
+<div class="inventory-variant" data-variant>
+  <label><span>Колір</span><input name="variant_color" class="glass-input"></label>
+  <label><span>Розмір/Об'єм</span><input name="variant_size" class="glass-input"></label>
+  <label><span>Кількість</span><input name="variant_stock" class="glass-input" type="number" min="0" max="1000000" value="1" required></label>
+  <button type="button" class="btn-glass inventory-delete" data-remove-variant aria-label="Видалити варіант" {% if not removable %}hidden{% endif %}><i class="fas fa-xmark" aria-hidden="true"></i></button>
+</div>
+{% endmacro %}
+<section class="inventory" aria-labelledby="inventory-title">
+  <header class="inventory-head">
+    <h1 id="inventory-title">Склад</h1>
+    <a class="inventory-link" href="/admin/reports">Звіти <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+  </header>
+  {% if message %}<p role="status" class="inventory-feedback">{{ message }}</p>{% endif %}
+  <details class="glass-card inventory-form" {% if error %}open{% endif %}>
+    <summary><i class="fas fa-plus" aria-hidden="true"></i><span>Додати новий товар</span><i class="fas fa-chevron-down" aria-hidden="true"></i></summary>
+    <form action="/admin/add-product" method="post" enctype="multipart/form-data">
+      {% if error %}<p class="alert alert-danger" role="alert">{{ error }}</p>{% endif %}
+      <div class="inventory-fields">
+        <label><span>Назва товару</span><input name="name" class="glass-input" required></label>
+        <label><span>Артикул (SKU)</span><input name="sku" class="glass-input"></label>
+        <label><span>Ціна продажу (грн)</span><input name="unit_cost" class="glass-input" type="number" min="0" step="0.01" required></label>
+      </div>
+      {% if not is_demo %}
+      <div class="inventory-photo-control">
+        <span id="product-photo-label">Фото товару</span>
+        <label class="btn-glass inventory-file">
+          <span id="product-photo-button">Обрати фото</span>
+          <input id="product-photo" type="file" name="image" accept="image/png,image/jpeg,image/webp" aria-labelledby="product-photo-label product-photo-button" aria-describedby="product-photo-name">
+        </label>
+        <span data-photo-name id="product-photo-name" aria-live="polite"></span>
+      </div>
+      {% endif %}
+      <fieldset class="inventory-variants">
+        <legend>Варіанти товару (колір, розмір, кількість)</legend>
+        <div id="variants-container">{{ variant() }}</div>
+        <template id="inventory-variant">{{ variant(true) }}</template>
+        <button type="button" class="btn-glass" data-add-variant hidden><i class="fas fa-plus" aria-hidden="true"></i> <span>Додати варіант</span></button>
+      </fieldset>
+      <button type="submit" class="btn-primary-glow">Додати товар на склад</button>
+    </form>
+  </details>
+  <ul class="inventory-items" aria-label="Товари на складі">
+    {% for product, variants in inventory %}
+    <li class="glass-card inventory-item">
+      {% if product.image_url %}<img class="inventory-thumb" src="{{ product.image_url }}" width="64" height="64" alt="" loading="lazy">{% endif %}
+      <div class="inventory-product">
+        <h2 data-i18n-ignore>{{ product.name }}</h2>
+        {% if product.sku %}<span class="inventory-sku" data-i18n-ignore>{{ product.sku }}</span>{% endif %}
+        {% if variants and (variants|length > 1 or variants[0].color or variants[0].size) %}
+        <details class="inventory-breakdown">
+          <summary>Варіанти</summary>
+          <ul>{% for row in variants %}<li>
+            <span data-i18n-ignore>{{ row.get('color', '') }} {{ row.get('size', '') }}</span>
+            <strong>{{ row.get('stock', 0) }} <span>шт.</span></strong>
+          </li>{% endfor %}</ul>
+        </details>
+        {% endif %}
+      </div>
+      <dl class="inventory-numbers">
+        <div><dt>Залишок</dt><dd class="inventory-stock{% if product.stock <= 5 %} inventory-low{% endif %}">{{ '%g'|format(product.stock) }} <span>шт.</span></dd></div>
+        <div><dt>Ціна</dt><dd>{{ '%.2f'|format(product.unit_cost) }} <span>грн</span></dd></div>
+      </dl>
+      <form class="inventory-actions" action="/admin/delete-product" method="post" onsubmit="return confirm(window.SafeOrbitI18N?.translate('Видалити товар?') ?? 'Видалити товар?');">
+        <input type="hidden" name="id" value="{{ product.id }}">
+        <button class="btn-glass inventory-delete" aria-label="Видалити товар" title="Видалити товар"><i class="fas fa-trash" aria-hidden="true"></i></button>
+      </form>
+    </li>
+    {% else %}
+    <li class="glass-card inventory-empty">Товарів ще немає</li>
+    {% endfor %}
+  </ul>
+</section>

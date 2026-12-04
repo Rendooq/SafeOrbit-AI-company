@@ -275,13 +275,13 @@ async def owner_dash(request: Request, user: User = Depends(get_current_user), d
     broadcast_html = ""
     if latest_broadcast and (datetime.now(UA_TZ).replace(tzinfo=None) - latest_broadcast.created_at).days <= 7:
         broadcast_html = f"""
-        <div class="alert alert-info alert-dismissible fade show mb-4 d-flex align-items-center" role="alert" style="background: rgba(96, 165, 250, 0.1); border: 1px solid rgba(96, 165, 250, 0.2); color: #60a5fa; border-radius: 16px;">
+        <div class="alert alert-info alert-dismissible fade show mb-4 d-flex align-items-center" role="alert">
             <i class="fas fa-bullhorn fa-2x me-3"></i>
             <div>
                 <strong class="text-white">Нове оголошення від адміністрації:</strong><br>
-                <span style="color: #cbd5e1;">{html.escape(latest_broadcast.details)}</span>
+                <span>{html.escape(latest_broadcast.details)}</span>
             </div>
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close" style="filter: invert(1) brightness(200%);"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрити"></button>
         </div>
         """
 
@@ -373,15 +373,15 @@ async def owner_dash(request: Request, user: User = Depends(get_current_user), d
                         <h5 class="fw-800 text-white mb-4">Статистика</h5>
                         <div class="d-flex flex-column gap-2">
                             <div class="d-flex justify-content-between align-items-center p-2 px-3 rounded-4" style="background: rgba(96, 165, 250, 0.05); border: 0.5px solid rgba(96, 165, 250, 0.15);">
-                                <span class="text-nowrap small fw-bold" style="color: #60a5fa;"><i class="fas fa-clock me-2"></i>Очікується</span>
+                                <span class="text-nowrap small fw-bold text-info"><i class="fas fa-clock me-2"></i>Очікується</span>
                                 <span class="badge bg-primary bg-opacity-20 text-primary" style="font-size: 12px !important;">{s_map.get('confirmed', 0)}</span>
                             </div>
                             <div class="d-flex justify-content-between align-items-center p-2 px-3 rounded-4" style="background: rgba(52, 211, 153, 0.05); border: 0.5px solid rgba(52, 211, 153, 0.15);">
-                                <span class="text-nowrap small fw-bold" style="color: #34d399;"><i class="fas fa-check me-2"></i>Виконано</span>
+                                <span class="text-nowrap small fw-bold text-success"><i class="fas fa-check me-2"></i>Виконано</span>
                                 <span class="badge bg-success bg-opacity-20 text-success" style="font-size: 12px !important;">{s_map.get('completed', 0)}</span>
                             </div>
                             <div class="d-flex justify-content-between align-items-center p-2 px-3 rounded-4" style="background: rgba(248, 113, 113, 0.05); border: 0.5px solid rgba(248, 113, 113, 0.15);">
-                                <span class="text-nowrap small fw-bold" style="color: #f87171;"><i class="fas fa-times me-2"></i>Скасовано</span>
+                                <span class="text-nowrap small fw-bold text-danger"><i class="fas fa-times me-2"></i>Скасовано</span>
                                 <span class="badge bg-danger bg-opacity-20 text-danger" style="font-size: 12px !important;">{s_map.get('cancelled', 0)}</span>
                             </div>
                         </div>

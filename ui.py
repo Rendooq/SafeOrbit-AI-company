@@ -295,7 +295,7 @@ def get_api_docs_html() -> str:
         .tab-btn {
             background: transparent;
             border: none;
-            color: var(--text-muted);
+            color: #b7bfcd;
             padding: 10px 16px;
             font-size: 13px;
             font-family: ui-monospace, monospace;
@@ -303,8 +303,8 @@ def get_api_docs_html() -> str:
             border-bottom: 2px solid transparent;
             transition: 0.2s;
         }
-        .tab-btn:hover { color: var(--text-main); }
-        .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+        .tab-btn:hover { color: #fff; }
+        .tab-btn.active { color: #ffb59b; border-bottom-color: #ffb59b; }
         .tab-pane { display: none; }
         .tab-pane.active { display: block; }
         
@@ -461,7 +461,7 @@ fetch(`${BASE_URL}/appointments`, {
 }</code></pre>
             </div>
 
-            <h4>Response <span style="color: #10b981; font-size: 14px; font-weight: 500;">201 Created</span></h4>
+            <h4>Response <span style="color: var(--ui-positive); font-size: 14px; font-weight: 500;">201 Created</span></h4>
             <div class="code-container">
                 <div class="code-header"><div class="mac-dots"><div class="dot red"></div><div class="dot yellow"></div><div class="dot green"></div></div><button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
                 <pre><code class="language-json">{

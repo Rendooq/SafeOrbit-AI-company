@@ -98,6 +98,9 @@ html[data-theme="dark"] .platform.accent-copper { --platform-accent: #ffb28e; --
 .platform .custom-panel { margin-top: 1.5rem; }
 .platform form { margin: 0; }
 .platform .platform-panel form { display: grid; gap: .9rem; }
+.platform .custom-panel form { grid-template-columns: minmax(0, 1fr); }
+.platform .custom-panel :is(.field-grid label, .arrange-row label, .arrange-row label span) { min-width: 0; overflow-wrap: anywhere; }
+.platform .custom-panel .row-tools { flex-shrink: 0; }
 .platform .field-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: .7rem; }
 .platform label { display: grid; font-size: .89rem; gap: .27rem; color: var(--platform-text); font-weight: 750; }
 .platform input:not([type="checkbox"]):not([type="radio"]), .platform select, .platform textarea {

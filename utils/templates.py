@@ -30,7 +30,7 @@ def with_site_chrome(page: str) -> str:
         page = page.replace("<head>", '<head><script src="/static/v2/theme-init.js?v=readability-2"></script>', 1)
         page = page.replace(
             "</head>",
-            '<link rel="stylesheet" href="/static/v2/theme.css?v=mobile-contrast-1">'
+            '<link rel="stylesheet" href="/static/v2/theme.css?v=visual">'
             '<script src="/static/v2/theme.js?v=sale-locales2" defer></script></head>',
             1,
         )

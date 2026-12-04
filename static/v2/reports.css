@@ -1,7 +1,8 @@
 .report-header, .report-panel { padding: clamp(16px, 3vw, 28px); margin-bottom: 18px; }
 .report-intro { display: flex; align-items: start; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 .report-intro h1 { margin: 0; font-size: clamp(1.5rem, 3vw, 2.05rem); letter-spacing: -.035em; }
-.report-intro p, .report-panel p { margin: 6px 0 12px; color: var(--muted, inherit); }
+.report-intro p, .report-panel p { margin: 6px 0 12px; color: var(--ui-muted); }
+.report-panel :is(th,td) { overflow-wrap: anywhere; }
 .report-presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 18px; }
 .report-presets a { padding: 6px 10px; border: 1px solid var(--line, currentColor); border-radius: 999px; color: inherit; text-decoration: none; }
 .report-presets a[aria-current], .report-presets a:hover { border-color: #ff6037; }

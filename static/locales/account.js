@@ -1,4 +1,13 @@
 Object.assign(window.SafeOrbitLocaleCatalog ||= {}, {
+  "Товар додано.": {"en": "Product added.", "ru": "Товар добавлен.", "pl": "Dodano produkt.", "zh": "商品已添加。"},
+  "Товар видалено.": {"en": "Product deleted.", "ru": "Товар удалён.", "pl": "Usunięto produkt.", "zh": "商品已删除。"},
+  "Видалити варіант": {"en": "Remove variant", "ru": "Удалить вариант", "pl": "Usuń wariant", "zh": "删除规格"},
+  "Обрати фото": {"en": "Choose photo", "ru": "Выбрать фото", "pl": "Wybierz zdjęcie", "zh": "选择照片"},
+  "Товари на складі": {"en": "Products in stock", "ru": "Товары на складе", "pl": "Produkty na stanie", "zh": "库存商品"},
+  "Видалити товар": {"en": "Delete product", "ru": "Удалить товар", "pl": "Usuń produkt", "zh": "删除商品"},
+  "Зі списку діалогів": {"en": "From the conversation list", "ru": "Из списка диалогов", "pl": "Z listy rozmów", "zh": "从会话列表中选择"},
+  "Повідомлення": {"en": "Message", "ru": "Сообщение", "pl": "Wiadomość", "zh": "消息"},
+  "Надіслати": {"en": "Send", "ru": "Отправить", "pl": "Wyślij", "zh": "发送"},
   "Робочі розділи": {"en": "Workspace sections", "ru": "Рабочие разделы", "pl": "Sekcje panelu", "zh": "工作区栏目"},
   "Вигляд записів": {"en": "Appointment view", "ru": "Вид записей", "pl": "Widok wizyt", "zh": "预约视图"},
   "Список записів": {"en": "Appointment list", "ru": "Список записей", "pl": "Lista wizyt", "zh": "预约列表"},

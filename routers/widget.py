@@ -60,7 +60,7 @@ async def create_demo_booking(
     request: Request, date: str = Form(...), time: str = Form(...), service: str = Form(...),
     master_id: str = Form(""), analytics_db: AsyncSession = Depends(get_db),
 ):
-    async with demo_workspaces.database(request.session.get(DEMO_SESSION_KEY), touch=True) as db:
+    async with demo_workspaces.database(request.session.get(DEMO_SESSION_KEY), touch=True, write=True) as db:
         try:
             specialist = int(master_id) if master_id else None
         except ValueError as exc:

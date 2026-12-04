@@ -54,6 +54,7 @@ class Workspace:
         self.lock = asyncio.Lock()
         self.last_used = monotonic()
         self.users = 0
+        self.has_write_request = False
 
 
 async def seed(workspace):
@@ -85,21 +86,33 @@ async def seed(workspace):
 class DemoWorkspaces:
     def __init__(self):
         self.items = {}
-        self.lock = asyncio.Lock()
+        self.available = asyncio.Condition()
 
     async def start(self, existing_key):
-        async with self.lock:
-            now = monotonic()
-            for key, workspace in list(self.items.items()):
-                if not workspace.users and now - workspace.last_used >= DEMO_TTL:
-                    del self.items[key]
-                    await workspace.engine.dispose()
+        async with self.available:
+            while True:
+                now = monotonic()
+                for key, workspace in list(self.items.items()):
+                    if not workspace.users and now - workspace.last_used >= DEMO_TTL:
+                        del self.items[key]
+                        await workspace.engine.dispose()
 
-            if existing_key in self.items:
-                self.items[existing_key].last_used = now
-                return existing_key
-            if len(self.items) >= MAX_WORKSPACES:
-                raise HTTPException(503, "Демо зараз зайняте. Спробуйте трохи пізніше.")
+                if existing_key in self.items:
+                    self.items[existing_key].last_used = now
+                    return existing_key
+                if len(self.items) < MAX_WORKSPACES:
+                    break
+
+                idle = min(
+                    (key for key, workspace in self.items.items() if not workspace.users),
+                    key=lambda key: (self.items[key].has_write_request, self.items[key].last_used),
+                    default=None,
+                )
+                if idle is not None:
+                    workspace = self.items.pop(idle)
+                    await workspace.engine.dispose()
+                    break
+                await self.available.wait()
 
             key = token_urlsafe(32)
             workspace = Workspace()
@@ -112,28 +125,33 @@ class DemoWorkspaces:
             return key
 
     async def close(self):
-        async with self.lock:
+        async with self.available:
             workspaces = list(self.items.values())
             self.items.clear()
         for workspace in workspaces:
             await workspace.engine.dispose()
 
     @asynccontextmanager
-    async def database(self, key, *, touch):
-        async with self.lock:
+    async def database(self, key, *, touch, write=False):
+        async with self.available:
             workspace = self.items.get(key)
             if workspace is None or monotonic() - workspace.last_used >= DEMO_TTL:
                 raise HTTPException(410, "Демо завершилося. Відкрийте його знову через /login-demo.")
             workspace.users += 1
+            if write:
+                workspace.has_write_request = True
             if touch:
                 workspace.last_used = monotonic()
         try:
             async with workspace.lock, workspace.sessions() as db:
                 yield db
         finally:
-            workspace.users -= 1
-            if touch:
-                workspace.last_used = monotonic()
+            async with self.available:
+                workspace.users -= 1
+                if touch:
+                    workspace.last_used = monotonic()
+                if not workspace.users:
+                    self.available.notify_all()
 
 
 demo_workspaces = DemoWorkspaces()

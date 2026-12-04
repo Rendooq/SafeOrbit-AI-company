@@ -3,15 +3,17 @@ import logging
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
+import pytest
+from fastapi import HTTPException
 from sqlalchemy import select
 from starlette.requests import Request
 from test_platform import post, test_app
 
-from models import Business, CampaignSignupError, CampaignVisit, CreemPayment
+from models import Business, CampaignSignupError, CampaignVisit, CreemPayment, Customer
 from routers import auth
 from routers.superadmin import campaign_report, creem_check
-from services import creem, marketing_funnel
-from services.demo_workspace import demo_client_key
+from services import creem, demo_workspace, marketing_funnel
+from services.demo_workspace import DemoWorkspaces, demo_client_key
 
 
 def test_demo_uses_render_appended_ip_and_falls_back_to_peer(monkeypatch):
@@ -42,6 +44,71 @@ def test_direct_tagged_demo_records_the_visit_and_demo_once():
                 visit = (await db.scalars(select(CampaignVisit))).one()
                 assert (visit.source, visit.campaign) == ("youtube", "salon_walkthroughs")
                 assert visit.demo_opened_at is not None
+
+    asyncio.run(scenario())
+
+
+def test_meta_previews_do_not_take_demo_workspaces():
+    async def scenario():
+        async with test_app() as (visitor, _, _):
+            with patch.object(auth.demo_workspaces, "start", new_callable=AsyncMock) as start:
+                for agent in ("facebookexternalhit/1.1", "meta-externalfetcher/1.1"):
+                    response = await visitor.get(
+                        "/login-demo?view=booking", headers={"User-Agent": agent}, follow_redirects=False
+                    )
+                    assert response.status_code == 303
+                    assert response.headers["location"] == auth.BOOKING_VIDEO_PAGE
+                start.assert_not_awaited()
+
+    asyncio.run(scenario())
+
+
+def test_demo_at_capacity_recycles_idle_before_edited_workspace(monkeypatch):
+    monkeypatch.setattr(demo_workspace, "MAX_WORKSPACES", 3)
+
+    async def scenario():
+        pool = DemoWorkspaces()
+        try:
+            edited = await pool.start(None)
+            async with pool.database(edited, touch=True, write=True) as db:
+                customer = await db.get(Customer, 1)
+                customer.name = "Kept demo edit"
+                await db.commit()
+            unused = await pool.start(None)
+            recent = await pool.start(None)
+            opened = await pool.start(None)
+
+            assert set(pool.items) == {edited, recent, opened}
+            with pytest.raises(HTTPException) as expired:
+                async with pool.database(unused, touch=True):
+                    pytest.fail("Recycled workspace should no longer exist")
+            assert expired.value.status_code == 410
+            async with pool.database(edited, touch=True) as db:
+                assert (await db.get(Customer, 1)).name == "Kept demo edit"
+            async with pool.database(opened, touch=True) as db:
+                assert (await db.get(Customer, 1)).name != "Kept demo edit"
+        finally:
+            await pool.close()
+
+    asyncio.run(scenario())
+
+
+def test_new_demo_waits_for_an_active_request_to_finish(monkeypatch):
+    monkeypatch.setattr(demo_workspace, "MAX_WORKSPACES", 1)
+
+    async def scenario():
+        pool = DemoWorkspaces()
+        try:
+            active = await pool.start(None)
+            async with pool.database(active, touch=True) as db:
+                pending = asyncio.create_task(pool.start(None))
+                await asyncio.sleep(0)
+                assert not pending.done()
+                assert await db.get(Customer, 1) is not None
+            opened = await asyncio.wait_for(pending, timeout=5)
+            assert list(pool.items) == [opened]
+        finally:
+            await pool.close()
 
     asyncio.run(scenario())
 

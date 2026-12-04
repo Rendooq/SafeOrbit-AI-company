@@ -31,7 +31,11 @@ async def get_db(request: Request):
         if route not in routes:
             raise HTTPException(403, "Ця дія доступна у власному робочому просторі.")
         request.state.demo_workspace = True
-        async with demo_workspaces.database(demo_key, touch=route not in {"/admin/api/unread-updates", "/api/check-notifications"}) as session:
+        async with demo_workspaces.database(
+            demo_key,
+            touch=route not in {"/admin/api/unread-updates", "/api/check-notifications"},
+            write=request.method == "POST",
+        ) as session:
             yield session
         return
 

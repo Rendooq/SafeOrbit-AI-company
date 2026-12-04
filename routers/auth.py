@@ -909,10 +909,15 @@ async def cancel_social(request: Request):
 
 
 demo_limiter = AttemptLimiter(limit=6)
+DEMO_PREVIEW_AGENTS = ("facebookexternalhit", "facebot", "meta-externalagent", "meta-externalfetcher")
 
 
 @router.get("/login-demo")
 async def login_demo(request: Request, db: AsyncSession = Depends(get_db), view: str = ""):
+    agent = request.headers.get("user-agent", "").lower()
+    if any(preview in agent for preview in DEMO_PREVIEW_AGENTS):
+        return RedirectResponse(BOOKING_VIDEO_PAGE, status_code=303)
+
     existing = request.session.get(DEMO_SESSION_KEY)
     if not existing and not demo_limiter.allow(demo_client_key(request)):
         raise HTTPException(429, "Забагато спроб відкрити демо. Спробуйте за хвилину.")

@@ -7,6 +7,7 @@
     fields: "Перевірте дату, час, назву послуги й суму запису.",
     permission: "Недостатньо прав для цієї дії.",
     master: "Спеціаліст недоступний або належить іншому бізнесу.",
+    taken: "Цей час вже зайнятий!",
   }[new URLSearchParams(location.search).get("error")];
   if (message) {
     const alert = document.createElement("p");

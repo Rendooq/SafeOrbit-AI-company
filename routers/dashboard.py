@@ -492,9 +492,10 @@ async def owner_dash(request: Request, user: User = Depends(get_current_user), d
                 <div class="col-12"><label class="form-label">Статус</label>
                     <select name="status" id="editStatus" class="form-select">
                         <option value="pending">Очікує підтвердження</option>
-                        <option value="confirmed">Очікується</option>
-                        <option value="completed">Виконано</option>
+                        <option value="confirmed">Підтверджено</option>
+                        <option value="completed">Завершено</option>
                         <option value="cancelled">Скасовано</option>
+                        <option value="no_show">Не відбувся</option>
                     </select>
                 </div>
             </div>
@@ -813,7 +814,7 @@ async def owner_dash(request: Request, user: User = Depends(get_current_user), d
     original_heading = '<div class="d-flex flex-column flex-lg-row justify-content-between align-items-start align-items-lg-center mb-5 gap-3">'
     content = content.replace(original_heading, original_heading.replace('mb-5', 'mb-5 overview-legacy-heading'), 1)
     page = overview + '<div id="legacy-workspace-content" hidden>' + content + '</div>'
-    enhancement = '<script src="/static/saas/overview.js?v=workday" defer></script>'
+    enhancement = '<script src="/static/saas/overview.js?v=workday-2" defer></script>'
     rendered = get_layout(page, user, "agenda" if view == "list" else "dash", scripts=scripts + enhancement)
     # Insert feature styling before the final contrast/theme override.
     theme_link = '<link rel="stylesheet" href="/static/v2/theme.css'
@@ -1071,7 +1072,7 @@ async def update_appointment(
             try: parsed_master_id = int(master_id)
             except ValueError: return RedirectResponse("/admin?error=fields", status_code=303)
 
-        if not math.isfinite(parsed_cost) or parsed_cost < 0 or status not in {"confirmed", "completed", "cancelled", "pending"}:
+        if not math.isfinite(parsed_cost) or parsed_cost < 0 or status not in REPORT_STATUS:
             return RedirectResponse("/admin?error=fields", status_code=303)
         if not await valid_assignment(user, parsed_master_id, db):
             return RedirectResponse("/admin?error=master", status_code=303)

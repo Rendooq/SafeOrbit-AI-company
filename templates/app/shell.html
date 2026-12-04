@@ -21,10 +21,11 @@
   <script src="/static/saas/legacy.js?v=20261121-4"></script>
   <script src="/static/saas/workspace.js?v=account1" defer></script>
   <script src="/static/locales/catalog.js?v=complete-locales1" defer></script>
-  <script src="/static/locales/account.js?v=demo-upgrade" defer></script>
+  <script src="/static/locales/account.js?v=workday" defer></script>
   {% if is_demo %}<script src="/static/locales/widget.js?v=demo-booking" defer></script>{% endif %}
   <script src="/static/i18n.js?v=complete-locales1" defer></script>
   <link rel="stylesheet" href="/static/v2/account-shell.css?v=demo-upgrade">
+  {% if booking_sections %}<link rel="stylesheet" href="/static/v2/booking-workspace.css?v=1">{% endif %}
   <link rel="stylesheet" href="/static/v2/theme.css?v=mobile-contrast-1">
   <script src="/static/v2/theme.js?v=sale-locales2" defer></script>
 </head>
@@ -52,8 +53,16 @@
       <div class="topbar-right"><button type="button" class="command-trigger" id="workspace-search-toggle" aria-label="Швидкий перехід" aria-haspopup="dialog"><i class="fas fa-magnifying-glass" aria-hidden="true"></i><span>Швидкий перехід</span><kbd>Ctrl K</kbd></button>{% include "partials/theme-toggle.html" %}</div>
     </header>
     <main id="workspace-content" class="workspace-content" tabindex="-1">
+      {% if booking_sections %}
+      <nav class="workday-nav" aria-label="Робочі розділи">
+        {% for href,key,glyph,label in booking_sections %}
+        <a href="{{ href }}"{% if active == key %} aria-current="page"{% endif %}><i class="fas {{ glyph }}" aria-hidden="true"></i><span>{{ label }}</span></a>
+        {% endfor %}
+      </nav>
+      {{ content | safe }}
+      {% endif %}
       {% if is_demo %}
-      <section class="demo-upgrade" aria-labelledby="demo-upgrade-title">
+      <section class="demo-upgrade{% if booking_sections %} workday-demo-upgrade{% endif %}" aria-labelledby="demo-upgrade-title">
         <div>
           <h2 id="demo-upgrade-title">Готові відкрити власний кабінет?</h2>
           <p>Створіть акаунт без оплати. Демо-дані до нього не переносяться.</p>
@@ -65,7 +74,7 @@
         </div>
       </section>
       {% endif %}
-      {{ content | safe }}
+      {% if not booking_sections %}{{ content | safe }}{% endif %}
     </main>
     <footer class="workspace-footer"><span>© 2026 SafeOrbit</span></footer>
   </div>

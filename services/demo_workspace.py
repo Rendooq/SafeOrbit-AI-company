@@ -25,12 +25,13 @@ DEMO_TTL = 3600
 MAX_WORKSPACES = 32
 
 READ_ROUTES = {
-    "/admin", "/admin/klienci", "/admin/finance", "/admin/logs", "/admin/calendar-data",
+    "/admin", "/admin/klienci", "/admin/services", "/admin/finance", "/admin/logs", "/admin/calendar-data",
     "/admin/day-details", "/admin/api/calendar-events", "/admin/reports",
     "/admin/reports/export", "/admin/receipt/{id}", "/admin/api/unread-updates", "/api/check-notifications",
 }
 WRITE_ROUTES = {
     "/admin/add-product", "/admin/delete-product", "/admin/add-appointment", "/admin/update-appointment", "/admin/delete-appointment",
+    "/admin/add-service", "/admin/update-service", "/admin/delete-service",
     "/admin/api/update-appointment-time", "/admin/update-customer", "/admin/toggle-client-block",
 }
 

@@ -1,14 +1,14 @@
-{% macro board_url(target_day, target_period, section) -%}
-/admin?day={{ target_day.isoformat() }}&amp;specialist={{ specialist }}&amp;period={{ target_period }}#{{ section }}
+{% macro board_url(target_day, target_period, section, target_view=view) -%}
+/admin?day={{ target_day.isoformat() }}&amp;specialist={{ specialist }}&amp;period={{ target_period }}{% if target_view == "list" %}&amp;view=list{% endif %}#{{ section }}
 {%- endmacro %}
 <div class="dayboard" data-selected-day="{{ day.isoformat() }}" data-selected-master="{{ specialist }}">
   <header class="dayboard-intro">
     <div>
       <p class="board-dateline"><i class="fa-solid fa-circle" aria-hidden="true"></i><span data-i18n-ignore>{{ business_name }}</span><span class="board-slash" aria-hidden="true">/</span><time datetime="{{ day.isoformat() }}">{{ day.strftime('%d.%m.%Y') }}</time></p>
-      <h1>Робочий день</h1>
+      <h1>{{ 'Записи' if view == 'list' else 'Робочий день' }}</h1>
     </div>
     <div class="board-main-actions">
-      <a class="board-btn" data-calendar-shortcut href="#calendar"><i class="far fa-calendar" aria-hidden="true"></i> Повний календар</a>
+      <a class="board-btn" data-calendar-shortcut href="#calendar"><i class="far fa-calendar" aria-hidden="true"></i> Календар місяця</a>
       <a class="board-btn board-primary" data-create-shortcut href="#new-appointment"><i class="fas fa-plus" aria-hidden="true"></i> Створити запис</a>
     </div>
   </header>
@@ -22,6 +22,10 @@
           {% if next_day.year < 9999 %}<a href="{{ board_url(next_day,period,'day-agenda') }}" aria-label="Наступний день"><i class="fas fa-chevron-right" aria-hidden="true"></i></a>{% endif %}
         </div>
       </header>
+      <nav class="board-view-switch" aria-label="Вигляд записів">
+        <a href="{{ board_url(day,period,'day-agenda','calendar') }}"{% if view != 'list' %} aria-current="page"{% endif %}><i class="fas fa-calendar-day" aria-hidden="true"></i> <span>Календар</span></a>
+        <a href="{{ board_url(day,period,'day-agenda','list') }}"{% if view == 'list' %} aria-current="page"{% endif %}><i class="fas fa-list" aria-hidden="true"></i> <span>Список записів</span></a>
+      </nav>
       <nav class="agenda-week" aria-label="Дата розкладу">
         {% for date in week_days %}
         <a href="{{ board_url(date,period,'day-agenda') }}"{% if date == day %} aria-current="date"{% endif %}>
@@ -36,23 +40,47 @@
           <option value="0">Уся команда</option>
           {% for member in roster %}<option value="{{ member.id }}" data-i18n-ignore {% if member.id == specialist %}selected{% endif %}>{{ member.name }}</option>{% endfor %}
         </select></label>
-        <input name="period" type="hidden" value="{{ period }}"><button class="board-btn" type="submit">Застосувати</button>
+        <input name="period" type="hidden" value="{{ period }}">{% if view == 'list' %}<input name="view" type="hidden" value="list">{% endif %}<button class="board-btn" type="submit">Застосувати</button>
       </form>
-      {% if slots %}
-      <div class="agenda-viewport" tabindex="0" aria-label="Розклад команди">
+      {% if view == 'list' and slots %}
+      <div class="workday-list">
+        <label data-visit-filter hidden><span>Статус</span>
+          <select><option value="">Усі статуси</option><option value="confirmed">Підтверджено</option><option value="pending">Очікує підтвердження</option><option value="completed">Завершено</option><option value="cancelled">Скасовано</option><option value="no_show">Не відбувся</option></select>
+        </label>
+        <p data-visit-empty hidden role="status">Записів із цим статусом немає.</p>
+        <ol>
+          {% for clock, groups in slots.items() %}
+          {% for staff_id, visits in groups.items() %}
+          {% for visit in visits %}
+          <li data-visit-state="{{ visit.status }}">
+            <button type="button" class="workday-record" data-agenda-edit='{{ visit.args|tojson }}'>
+              <time>{{ clock }}</time>
+              <span><strong data-i18n-ignore>{{ visit.service }}</strong><small data-i18n-ignore>{{ visit.name }}</small></span>
+              <span class="workday-record-meta"><small{% if staff_id %} data-i18n-ignore{% endif %}>{{ lane_names[staff_id] }}</small><span class="workday-state" data-state="{{ visit.status }}">{{ visit.status_label }}</span></span>
+            </button>
+          </li>
+          {% endfor %}
+          {% endfor %}
+          {% endfor %}
+        </ol>
+      </div>
+      {% elif view != 'list' and lanes %}
+      <div class="agenda-viewport{% if not slots %} agenda-empty-calendar{% endif %}" tabindex="0" aria-label="Розклад команди">
         <div class="agenda-grid" style="--lanes:{{ lanes|length }}">
           <div class="agenda-head" aria-hidden="true"><span>Час</span>
             {% for staff_id, name in lanes %}<strong>{% if staff_id %}<span data-i18n-ignore>{{ name }}</span>{% else %}Без спеціаліста{% endif %}</strong>{% endfor %}
           </div>
           <ol class="agenda-timeline">
-            {% for clock, groups in slots.items() %}
-            <li class="agenda-hour"><time>{{ clock }}</time>
-              {% for staff_id, visits in groups.items() %}
-              <div class="agenda-lane" style="grid-column:{{ columns[staff_id] }}">
+            {% for clock, groups in calendar_slots %}
+            <li class="agenda-hour{{ ' agenda-hour-empty' if not groups else '' }}">
+              <time>{{ clock }}</time>
+              {% for staff_id, name in lanes %}
+              {% set visits = groups.get(staff_id, ()) %}
+              <div class="agenda-lane{{ ' agenda-lane-empty' if not visits else '' }}" style="grid-column:{{ columns[staff_id] }}">
                 {% for visit in visits %}
                 <button type="button" class="agenda-visit visit-tone-{{ staff_id % 3 }} {% if visit.status == 'cancelled' %}visit-cancelled{% endif %}" data-agenda-edit='{{ visit.args|tojson }}' title="Редагувати запис">
                   <span class="visit-main"><strong data-i18n-ignore>{{ visit.service }}</strong><span class="visit-client" data-i18n-ignore>{{ visit.name }}</span></span>
-                  <span class="visit-meta"><span class="visit-staff">{% if staff_id %}<span data-i18n-ignore>{{ lane_names[staff_id] }}</span>{% else %}Без спеціаліста{% endif %}</span><span class="visit-status">{{ visit.status_label }}</span></span>
+                  <span class="visit-meta"><span class="visit-staff">{% if staff_id %}<span data-i18n-ignore>{{ name }}</span>{% else %}Без спеціаліста{% endif %}</span><span class="visit-status">{{ visit.status_label }}</span></span>
                 </button>
                 {% endfor %}
               </div>
@@ -62,8 +90,9 @@
           </ol>
         </div>
       </div>
-      {% else %}
-        <div class="board-empty"><i class="far fa-calendar" aria-hidden="true"></i><p>На цю дату записів немає.</p><a data-create-shortcut href="#new-appointment">Створити запис</a></div>
+      {% endif %}
+      {% if not slots %}
+      <div class="board-empty"><i class="far fa-calendar" aria-hidden="true"></i><p>На цю дату записів немає.</p><a data-create-shortcut href="#new-appointment">Створити запис</a></div>
       {% endif %}
     </section>
 
@@ -95,7 +124,7 @@
       <section class="board-panel board-clients" id="day-clients" aria-labelledby="day-clients-title">
         <header class="board-panel-head"><h2 id="day-clients-title">Клієнти на день</h2><i class="far fa-address-book" aria-hidden="true"></i></header>
         {% if customer_count %}<ul class="client-index">
-        {% for client in clients %}<li><a href="/admin/klienci?q={{ (client.phone or client.name)|urlencode }}">
+        {% for client in clients %}<li><a href="/admin/klienci?client={{ client.id }}">
           <span class="client-disc" aria-hidden="true" data-i18n-ignore>{{ client.name[:1] }}</span>
           <span data-i18n-ignore><strong>{{ client.name }}</strong><small>{{ client.phone }}</small></span><time>{{ client.time }}</time>
         </a></li>{% endfor %}

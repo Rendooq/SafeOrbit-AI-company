@@ -41,15 +41,18 @@ def overview_amount(value):
     return f"{value or 0:,.2f}".removesuffix(".00").replace(",", " ")
 
 
-def saved_agenda(message, appointment, period, specialist):
+def saved_agenda(message, appointment, period, specialist, view=""):
     location = f"/admin?msg={message}"
     if period in {7, 30}:
         master = (appointment.master_id or 0) if specialist else 0
-        location += f"&day={appointment.appointment_time.date().isoformat()}&specialist={master}&period={period}#day-agenda"
+        location += f"&day={appointment.appointment_time.date().isoformat()}&specialist={master}&period={period}"
+        if view == "list":
+            location += "&view=list"
+        location += "#day-agenda"
     return RedirectResponse(location, status_code=303)
 
 
-async def day_overview(db, business_id, filters, day, period):
+async def day_overview(db, business_id, filters, day, period, roster=()):
     day_start = datetime.combine(day, time.min)
     end = day_start + timedelta(days=1)
     visits = (await db.scalars(select(Appointment).options(
@@ -57,7 +60,7 @@ async def day_overview(db, business_id, filters, day, period):
         joinedload(Appointment.master.and_(Master.business_id == business_id)),
     ).where(*filters, Appointment.appointment_time >= day_start, Appointment.appointment_time < end)
       .order_by(Appointment.appointment_time, Appointment.id))).all()
-    lanes = {}
+    lanes = {member.id: member.name for member in roster}
     slots = {}
     clients = {}
     active_count = completed_count = 0
@@ -69,13 +72,13 @@ async def day_overview(db, business_id, filters, day, period):
         slot = slots.setdefault(clock, {})
         name = visit.customer.name if visit.customer and visit.customer.name else "Гість"
         slot.setdefault(staff_id, []).append(dict(
-            name=name, service=visit.service_type, status=visit.status,
+            name=name, service=visit.service_type, status=visit.status, staff_id=staff_id,
             status_label=REPORT_STATUS.get(visit.status, "Інше"), args=editor_args(visit),
         ))
         if visit.status != "cancelled":
             active_count += 1
             if visit.customer and visit.customer_id not in clients:
-                clients[visit.customer_id] = dict(name=name, time=clock, phone=visit.customer.phone_number)
+                clients[visit.customer_id] = dict(id=visit.customer_id, name=name, time=clock, phone=visit.customer.phone_number)
         if visit.status == "completed":
             completed_count += 1
             earned += visit.cost or 0
@@ -90,8 +93,10 @@ async def day_overview(db, business_id, filters, day, period):
     for key, amount in amounts:
         totals[date.fromisoformat(key) if isinstance(key, str) else key] = amount or 0
     ordered_lanes = sorted(lanes.items(), key=lambda item: (item[0] == 0, item[1].casefold(), item[0]))
+    calendar_slots = {f"{hour:02d}:00": {} for hour in range(8, 21)}
+    calendar_slots.update(slots)
     return dict(
-        lanes=ordered_lanes, columns={staff_id: index + 2 for index, (staff_id, _) in enumerate(ordered_lanes)},
+        calendar_slots=sorted(calendar_slots.items()), lanes=ordered_lanes, columns={staff_id: index + 2 for index, (staff_id, _) in enumerate(ordered_lanes)},
         lane_names=lanes, slots=slots, clients=clients.values(), active_count=active_count,
         customer_count=len(clients), daily_revenue=overview_amount(earned),
         completed_percent=round(100 * completed_count / active_count) if active_count else 0,
@@ -119,7 +124,7 @@ async def valid_assignment(user, master_id, db):
 
 @router.get("/admin", response_class=HTMLResponse)
 async def owner_dash(request: Request, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db),
-                     day: Optional[date] = None, specialist: int = 0, period: int = 7):
+                     day: Optional[date] = None, specialist: int = 0, period: int = 7, view: str = ""):
     if not user or user.role not in ["owner", "admin", "manager", "master"]: return RedirectResponse("/", status_code=303)
     
     is_demo = getattr(user, "is_demo_workspace", False)
@@ -340,7 +345,7 @@ async def owner_dash(request: Request, user: User = Depends(get_current_user), d
                             </div>
                         </div>
                         <form action="/admin/add-appointment" method="post" class="row g-4 max-w-full">
-                            <input type="hidden" name="overview_period" value="{period}"><input type="hidden" name="overview_specialist" value="{specialist}">
+                            <input type="hidden" name="overview_period" value="{period}"><input type="hidden" name="overview_specialist" value="{specialist}"><input type="hidden" name="overview_view" value="{'list' if view == 'list' else ''}">
                             <div class="col-lg-6 col-md-12 min-w-0"><label class="form-label text-white-50 small fw-bold mb-2 break-words">КОНТАКТНИЙ НОМЕР</label><input name="phone" class="glass-input break-words overflow-hidden min-w-0" required placeholder="+380..."></div>
                             <div class="col-lg-6 col-md-12 min-w-0"><label class="form-label text-white-50 small fw-bold mb-2 break-words">ПРОФІЛЬ ГОСТЯ</label><input name="name" class="glass-input break-words overflow-hidden min-w-0" placeholder="Введіть ім'я"></div>
                             
@@ -462,7 +467,7 @@ async def owner_dash(request: Request, user: User = Depends(get_current_user), d
       <div class="modal-dialog modal-dialog-centered w-full max-w-md mx-auto"><div class="modal-content max-h-85vh overflow-hidden flex-col">
         <div class="modal-header"><h5 class="modal-title">Редагування Запису</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
         <form action="/admin/update-appointment" method="post" class="d-flex flex-column h-100"><div class="modal-body overflow-y-auto">
-            <input type="hidden" name="overview_period" value="{period}"><input type="hidden" name="overview_specialist" value="{specialist}">
+            <input type="hidden" name="overview_period" value="{period}"><input type="hidden" name="overview_specialist" value="{specialist}"><input type="hidden" name="overview_view" value="{'list' if view == 'list' else ''}">
             <input type="hidden" name="id" id="editId">
             <div class="row g-3">
                 <div class="col-12 col-md-6"><label class="form-label">Дата</label><input name="date" type="date" id="editDate" class="glass-input" required></div>
@@ -801,22 +806,23 @@ async def owner_dash(request: Request, user: User = Depends(get_current_user), d
         next_day=selected_day + timedelta(days=1), today=now.date(), specialist=specialist,
         week_days=[date for date in week_days if 1 < date.year < 9999],
         roster=sorted(masters, key=lambda member: member.name.casefold()), period=period,
-        can_report=user.role in {"owner", "admin", "manager"},
-        **await day_overview(db, user.business_id, agenda_filters, selected_day, period),
+        can_report=user.role in {"owner", "admin", "manager"}, view="list" if view == "list" else "calendar",
+        **await day_overview(db, user.business_id, agenda_filters, selected_day, period,
+                             roster=[master for master in masters if not specialist or master.id == specialist]),
     )
     original_heading = '<div class="d-flex flex-column flex-lg-row justify-content-between align-items-start align-items-lg-center mb-5 gap-3">'
     content = content.replace(original_heading, original_heading.replace('mb-5', 'mb-5 overview-legacy-heading'), 1)
     page = overview + '<div id="legacy-workspace-content" hidden>' + content + '</div>'
-    enhancement = '<script src="/static/saas/overview.js?v=agenda2" defer></script>'
-    rendered = get_layout(page, user, "dash", scripts=scripts + enhancement)
+    enhancement = '<script src="/static/saas/overview.js?v=workday" defer></script>'
+    rendered = get_layout(page, user, "agenda" if view == "list" else "dash", scripts=scripts + enhancement)
     # Insert feature styling before the final contrast/theme override.
     theme_link = '<link rel="stylesheet" href="/static/v2/theme.css'
     return rendered.replace(theme_link,
-        '<link rel="stylesheet" href="/static/v2/overview.css?v=studio-agenda">' + theme_link, 1)
+        '<link rel="stylesheet" href="/static/v2/overview.css?v=workday">' + theme_link, 1)
 
 REPORT_ROLES = {"owner", "admin", "manager"}
 REPORT_STATUS = {"completed": "Завершено", "cancelled": "Скасовано",
-                 "confirmed": "Підтверджено", "pending": "Очікує підтвердження"}
+                 "confirmed": "Підтверджено", "pending": "Очікує підтвердження", "no_show": "Не відбувся"}
 
 
 def report_period(start: date | None, end: date | None):
@@ -971,6 +977,7 @@ async def add_appointment(
     db: AsyncSession = Depends(get_db),
     overview_period: Annotated[Optional[int], Form()] = None,
     overview_specialist: Annotated[int, Form()] = 0,
+    overview_view: Annotated[str, Form()] = "",
 ):
     if not user: return RedirectResponse("/", status_code=303)
     
@@ -1015,7 +1022,7 @@ async def add_appointment(
     await db.commit()
     await log_action(db, user.business_id, user.id, "Додано запис", f"Запис для {name or phone} на {date} {time}")
     
-    return saved_agenda("added", app, overview_period, overview_specialist)
+    return saved_agenda("added", app, overview_period, overview_specialist, overview_view)
 
 @router.post("/admin/api/update-appointment-time")
 async def api_update_appt_time(id: int = Form(...), date: str = Form(...), time: str = Form(...), user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
@@ -1049,6 +1056,7 @@ async def update_appointment(
     db: AsyncSession = Depends(get_db),
     overview_period: Annotated[Optional[int], Form()] = None,
     overview_specialist: Annotated[int, Form()] = 0,
+    overview_view: Annotated[str, Form()] = "",
 ):
     if not user: return RedirectResponse("/", status_code=303)
     app = await db.get(Appointment, id)
@@ -1080,7 +1088,7 @@ async def update_appointment(
         app.ttn, app.delivery_status, app.status = ttn, delivery_status, status
         await db.commit()
         await log_action(db, user.business_id, user.id, "Оновлено запис", f"Запис #{id} оновлено")
-        return saved_agenda("saved", app, overview_period, overview_specialist)
+        return saved_agenda("saved", app, overview_period, overview_specialist, overview_view)
     return RedirectResponse("/admin?msg=saved", status_code=303)
 
 @router.post("/admin/delete-appointment")

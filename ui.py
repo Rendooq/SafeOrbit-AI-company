@@ -21,11 +21,12 @@ def get_layout(content: str, user: User, active: str, scripts: str = ""):
     if is_super:
         menu_items.append(("/superadmin", "super", "fa-user-shield", "Адмінпанель"))
     else:
-        menu_items.append(("/admin", "dash", "fa-house", "Огляд"))
+        menu_items.append(("/admin", "dash", "fa-calendar-days", "Календар"))
         if can_access_workspace(user):
             menu_items.append(("/workspace", "workspace", "fa-table-cells-large", "Робочий простір"))
-        menu_items.append(("/admin#day-agenda", "agenda", "fa-calendar-days", "Записи"))
-        menu_items.append(("/admin/klienci", "kli", "fa-users", l['clients']))
+        menu_items.append(("/admin?view=list#day-agenda", "agenda", "fa-list-check", "Записи"))
+        menu_items.append(("/admin/klienci", "kli", "fa-users", "Клієнти" if biz_type == "barbershop" else l['clients']))
+        menu_items.append(("/admin/services", "services", "fa-tags", "Послуги"))
         if not is_master:
             menu_items.append(("/admin/reports", "reports", "fa-chart-line", "Звіти"))
             menu_items.append(("/admin/generator", "gen", "fa-wand-magic-sparkles", "AI Сервіс"))
@@ -40,7 +41,7 @@ def get_layout(content: str, user: User, active: str, scripts: str = ""):
         menu_items.append(("/admin/help", "help", "fa-circle-question", "Підтримка"))
     
     if is_demo:
-        menu_items = [item for item in menu_items if item[1] in {"dash", "agenda", "kli", "fin", "reports", "logs"}]
+        menu_items = [item for item in menu_items if item[1] in {"dash", "agenda", "kli", "services", "fin", "reports", "logs"}]
 
     # Generate menu HTML
     menu_html = ""
@@ -62,10 +63,10 @@ def get_layout(content: str, user: User, active: str, scripts: str = ""):
     if user.role in {"owner", "admin"} and not is_demo:
         menu_html += '<a href="/admin/settings" class="nav-link"><i class="fas fa-code" aria-hidden="true"></i><span>API та інтеграції</span></a>'
     title_map = {
-        "dash": "Огляд бізнесу", "reports": "Звіти", "super": "Панель адміністратора", "set": "Налаштування",
-        "fin": "Фінанси та склад", "cust": l["clients"], "kli": l["clients"],
+        "dash": "Календар", "agenda": "Записи", "reports": "Звіти", "super": "Панель адміністратора", "set": "Налаштування",
+        "fin": "Фінанси та склад", "cust": l["clients"], "kli": "Клієнти" if biz_type == "barbershop" else l["clients"],
         "api": "API та інтеграції", "crm": "Клієнти та CRM", "anal": "Аналітика",
-        "masters": l["masters"], "services": l["services"], "users": "Команда",
+        "masters": l["masters"], "services": "Послуги", "users": "Команда",
     }
     title = title_map.get(active, "Робочий простір")
     # Untrusted names are escaped by Jinja; role-aware menu HTML is generated above.
@@ -77,6 +78,8 @@ def get_layout(content: str, user: User, active: str, scripts: str = ""):
     return render_template(
         "app/shell.html", content=content, scripts=scripts, menu_html=menu_html,
         title=title, active=active, is_demo=is_demo, business_name=business_name, username=username,
+        booking_sections=[item for item in menu_items if item[1] in {"dash", "agenda", "kli", "services"}]
+        if active in {"dash", "agenda", "kli", "services"} else (),
         username_initial=username[:1].upper(), initials=business_name[:2].upper(),
         role_label={"superadmin": "Адміністратор платформи", "owner": "Власник бізнесу",
                     "admin": "Адміністратор", "manager": "Менеджер", "master": "Спеціаліст"}.get(user.role, "Команда"),

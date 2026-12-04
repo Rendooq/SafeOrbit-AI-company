@@ -13,7 +13,7 @@ from typing import List, Optional
 import urllib.parse, secrets
 
 import httpx
-from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
@@ -33,6 +33,8 @@ from utils.logger import log_action
 from utils.auth import ROOT, MAX_UPLOAD_BYTES
 from utils.security import hash_password, generate_api_key
 from utils.schedule import personal_schedule
+from utils.templates import render_template
+from services import marketplace as booking_calendar
 
 router = APIRouter(prefix="/admin", tags=["Admin"])
 
@@ -957,38 +959,90 @@ async def delete_master(id: int = Form(...), user: User = Depends(get_current_us
     return RedirectResponse("/admin/settings?msg=deleted", status_code=303)
 
 
+SERVICE_EDIT_ROLES = {"owner", "superadmin", "admin"}
+
+
+def service_response(surface, message):
+    page = "/admin/services" if surface == "services" else "/admin/settings"
+    return RedirectResponse(f"{page}?msg={message}", status_code=303)
+
+
+def valid_service(name, price, duration):
+    return 0 < len(name) <= 160 and math.isfinite(price) and price >= 0 and 1 <= duration <= 720
+
+
+@router.get("/services", response_class=HTMLResponse)
+async def service_directory(q: str = Query("", max_length=100), msg: str = "", user: User = Depends(get_current_user),
+                            db: AsyncSession = Depends(get_db)):
+    if not user or not user.business_id or user.role not in {"owner", "admin", "manager", "master"}:
+        return RedirectResponse("/", status_code=303)
+    if await personal_schedule(user, db):
+        offerings, _, mapping = await booking_calendar.services_and_team(db, user.business_id)
+        services = [item for item in offerings if item.id in mapping.get(user.master_id, ())]
+    else:
+        services = (await db.scalars(select(Service).where(Service.business_id == user.business_id)
+                                      .order_by(Service.name, Service.id))).all()
+    query = q.strip().casefold()
+    if query:
+        services = [item for item in services if query in item.name.casefold()]
+    messages = {"added": "Послугу додано.", "saved": "Послугу оновлено.", "deleted": "Послугу видалено.",
+                "invalid": "Перевірте назву, ціну й тривалість послуги."}
+    content = render_template("app/services.html", services=services, q=q, editable=user.role in SERVICE_EDIT_ROLES,
+                              message=messages.get(msg), invalid=msg == "invalid")
+    return get_layout(content, user, "services")
+
+
 @router.post("/add-service")
 async def add_service(
     name: str = Form(...),
     price: float = Form(...),
     duration: int = Form(...),
     user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
+    surface: str = Form(""),
 ):
-    if not user or user.role not in ["owner", "superadmin", "admin"]:
+    if not user or not user.business_id or user.role not in SERVICE_EDIT_ROLES:
         return RedirectResponse("/", status_code=303)
-
-    new_service = Service(business_id=user.business_id, name=name, price=price, duration=duration)
-    db.add(new_service)
+    name = name.strip()
+    if not valid_service(name, price, duration):
+        return service_response(surface, "invalid")
+    db.add(Service(business_id=user.business_id, name=name, price=price, duration=duration))
     await db.commit()
     await log_action(db, user.business_id, user.id, "Додано послугу", f"Додано послугу '{name}' ({price} грн, {duration} хв).")
+    return service_response(surface, "added")
 
-    return RedirectResponse("/admin/settings?msg=added", status_code=303)
+
+@router.post("/update-service")
+async def update_service(
+    id: int = Form(...), name: str = Form(...), price: float = Form(...), duration: int = Form(...),
+    user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db),
+):
+    if not user or not user.business_id or user.role not in SERVICE_EDIT_ROLES:
+        raise HTTPException(403)
+    item = await db.scalar(select(Service).where(Service.id == id, Service.business_id == user.business_id))
+    if not item:
+        raise HTTPException(404)
+    name = name.strip()
+    if not valid_service(name, price, duration):
+        return service_response("services", "invalid")
+    item.name, item.price, item.duration = name, price, duration
+    await db.commit()
+    await log_action(db, user.business_id, user.id, "Оновлено послугу", f"Оновлено послугу '{name}'.")
+    return service_response("services", "saved")
 
 
 @router.post("/delete-service")
-async def delete_service(id: int = Form(...), user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    if not user or user.role not in ["owner", "superadmin", "admin"]:
+async def delete_service(id: int = Form(...), user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db),
+                         surface: str = Form("")):
+    if not user or not user.business_id or user.role not in SERVICE_EDIT_ROLES:
         return RedirectResponse("/", status_code=303)
-
-    service_to_delete = await db.get(Service, id)
-    if service_to_delete and service_to_delete.business_id == user.business_id:
+    item = await db.scalar(select(Service).where(Service.id == id, Service.business_id == user.business_id))
+    if item:
         await db.execute(delete(MasterService).where(MasterService.service_id == id))
-        await db.delete(service_to_delete)
+        await db.delete(item)
         await db.commit()
-        await log_action(db, user.business_id, user.id, "Видалено послугу", f"Видалено послугу '{service_to_delete.name}'.")
-
-    return RedirectResponse("/admin/settings?msg=deleted", status_code=303)
+        await log_action(db, user.business_id, user.id, "Видалено послугу", f"Видалено послугу '{item.name}'.")
+    return service_response(surface, "deleted")
 
 
 @router.post("/create-master-account")
@@ -1236,85 +1290,31 @@ async def get_api_key_logs(key_id: int, user: User = Depends(get_current_user), 
 
 
 @router.get("/klienci", response_class=HTMLResponse)
-async def clients_page(q: str = Query("", max_length=100), user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    if not user or user.role not in ["owner", "admin", "manager", "master"]: return RedirectResponse("/", status_code=303)
-    customers = (await db.execute(select(Customer).where(Customer.business_id == user.business_id).order_by(desc(Customer.id)))).scalars().all()
-    
+async def clients_page(q: str = Query("", max_length=100), user: User = Depends(get_current_user),
+                       db: AsyncSession = Depends(get_db), client: int | None = Query(None, gt=0), msg: str = ""):
+    if not user or user.role not in {"owner", "admin", "manager", "master"}:
+        return RedirectResponse("/", status_code=303)
+    customers = (await db.scalars(select(Customer).where(Customer.business_id == user.business_id)
+                                   .order_by(desc(Customer.id)))).all()
     query = q.strip().casefold()
     if query:
-        customers = [customer for customer in customers if query in (customer.name or "").casefold()
-                     or query in customer.phone_number.casefold()]
+        customers = [person for person in customers if query in (person.name or "").casefold()
+                     or query in (person.phone_number or "").casefold()]
 
+    selected, visits = None, ()
+    if client:
+        selected = await db.scalar(select(Customer).where(Customer.id == client, Customer.business_id == user.business_id))
+        if not selected:
+            raise HTTPException(404)
+        visits_query = select(Appointment).where(Appointment.business_id == user.business_id, Appointment.customer_id == selected.id)
+        if await personal_schedule(user, db):
+            visits_query = visits_query.where(Appointment.master_id == user.master_id)
+        visits = (await db.scalars(visits_query.order_by(Appointment.appointment_time.desc(), Appointment.id.desc()).limit(30))).all()
     biz_type = user.business.type if user.business else "barbershop"
-    if biz_type == 'school':
-        l = {"clients": "Учні"}
-    else:
-        l = LABELS.get(biz_type, LABELS.get("generic", {"clients": "Клієнти"}))
-        
-    rows = ""
-    for c in customers:
-        badge = "<span class='badge bg-danger bg-opacity-10 text-danger'>Заблоковано</span>" if getattr(c, 'is_blocked', False) else "<span class='badge bg-success bg-opacity-10 text-success'>Активний</span>"
-        btn_icon = "fa-unlock text-success" if getattr(c, 'is_blocked', False) else "fa-ban text-danger"
-        btn_title = "Розблокувати клієнта" if getattr(c, 'is_blocked', False) else "Заблокувати клієнта (Чорний список)"
-        btn_edit = f"<button type='button' class='btn btn-glass btn-sm me-1' data-customer-edit=\"{html.escape(json.dumps([c.id, c.name or '', c.phone_number or '', c.discount_percent, c.notes or '']), quote=True)}\" title='Редагувати профіль'><i class='fas fa-edit text-info'></i></button>"
-        
-        rows += f"""
-        <tr>
-            <td><span class="text-muted">#{c.id}</span></td>
-            <td class="fw-bold">{html.escape(c.name or 'Гість')}</td>
-            <td>{html.escape(c.phone_number)}</td>
-            <td><span class="badge bg-primary bg-opacity-10 text-primary">{c.discount_percent}%</span></td>
-            <td>{badge}</td>
-            <td><span class="small text-muted">{html.escape(c.notes or '-')}</span></td>
-            <td class="text-end">
-                {btn_edit}
-                <form action='/admin/toggle-client-block' method='post' style='display:inline' onsubmit="return confirm(window.SafeOrbitI18N?.translate('Ви впевнені?') ?? 'Ви впевнені?');">
-                    <input type='hidden' name='id' value='{c.id}'>
-                    <button type='submit' class='btn btn-glass btn-sm' title='{btn_title}'><i class="fas {btn_icon}"></i></button>
-                </form>
-            </td>
-        </tr>"""
-        
-    no_customers = "За цим запитом клієнтів не знайдено" if query else "Клієнтів ще немає"
-    empty_row = f'<tr><td colspan="7" class="text-center py-5 text-muted">{no_customers}</td></tr>'
-    content = f"""
-    <div class="glass-card p-4">
-        <div class="d-flex align-items-center gap-3 mb-4">
-            <div class="d-flex align-items-center justify-content-center flex-shrink-0" style="width: 46px; height: 46px; border-radius: 14px; background: linear-gradient(135deg, rgba(187,134,252,0.22), rgba(96,165,250,0.14)); border: 1px solid rgba(187,134,252,0.22); color: #d9c7ff;">
-                <i class="fas fa-users"></i>
-            </div>
-            <div class="min-w-0">
-                <h5 class="fw-800 text-white mb-1">{l.get('clients', 'Клієнти')}</h5>
-                <div class="small text-white-50">Єдина база контактів, знижок, статусів і нотаток</div>
-            </div>
-        </div>
-        <form class="d-flex flex-wrap align-items-end gap-2 mb-3" action="/admin/klienci" method="get">
-            <div><label for="client-query" class="form-label">Пошук за ім’ям або номером</label>
-            <input id="client-query" name="q" type="search" class="form-control" maxlength="100" value="{html.escape(q, quote=True)}"></div>
-            <button class="btn-glass px-3 py-2">Знайти</button>
-            <a class="btn-glass px-3 py-2" href="/admin/klienci">Скинути</a>
-        </form>
-        <div class="table-responsive w-full overflow-x-auto whitespace-nowrap block">
-            <table class="glass-table">
-                <thead><tr><th>ID</th><th>Ім'я</th><th>Телефон</th><th>Знижка</th><th>Статус</th><th>Нотатки</th><th class="text-end">Дії</th></tr></thead>
-                <tbody>{rows or empty_row}</tbody>
-            </table>
-        </div>
-    </div>
-    <div class="modal fade" id="editCustomerModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered w-full max-w-md mx-auto"><div class="modal-content max-h-85vh overflow-hidden flex-col">
-        <div class="modal-header"><h5 class="modal-title text-white">Редагування клієнта</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
-        <form action="/admin/update-customer" method="post" class="d-flex flex-column h-100">
-            <div class="modal-body overflow-y-auto">
-                <input type="hidden" name="id" id="editCustId">
-                <div class="mb-3"><label class="form-label text-white">Ім'я</label><input name="name" id="editCustName" class="glass-input" required></div>
-                <div class="mb-3"><label class="form-label text-white">Телефон</label><input name="phone" id="editCustPhone" class="glass-input" required></div>
-                <div class="mb-3"><label class="form-label text-white">Знижка (%)</label><input name="discount_percent" type="number" step="0.1" id="editCustDiscount" class="glass-input"></div>
-                <div class="mb-0"><label class="form-label text-white">Нотатки</label><textarea name="notes" id="editCustNotes" class="glass-input" rows="3"></textarea></div>
-            </div>
-            <div class="modal-footer"><button type="submit" class="btn-primary-glow w-100 py-3">Зберегти зміни</button></div>
-        </form>
-    </div></div></div>
-    """
+    label = {"school": "Учні", "barbershop": "Клієнти"}.get(biz_type) or LABELS.get(biz_type, LABELS["generic"])["clients"]
+    content = render_template("app/clients.html", customers=customers, selected=selected, visits=visits, label=label, q=q,
+                              saved=msg == "saved", statuses={"confirmed": "Підтверджено", "completed": "Завершено",
+                              "cancelled": "Скасовано", "no_show": "Не відбувся", "pending": "Очікує підтвердження"})
     scripts = """
     <script>
     function editCustomer(id, name, phone, discount, notes) {
@@ -1331,7 +1331,8 @@ async def clients_page(q: str = Query("", max_length=100), user: User = Depends(
 
 
 @router.post("/toggle-client-block")
-async def toggle_client_block(id: int = Form(...), user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+async def toggle_client_block(id: int = Form(...), user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db),
+                              surface: str = Form("")):
     if not user or user.role not in ["owner", "admin", "manager", "master"]: 
         return RedirectResponse("/", status_code=303)
     
@@ -1341,6 +1342,8 @@ async def toggle_client_block(id: int = Form(...), user: User = Depends(get_curr
         await db.commit()
         status_text = "заблоковано" if customer.is_blocked else "розблоковано"
         await log_action(db, user.business_id, user.id, "Статус клієнта", f"Клієнта '{customer.name or customer.phone_number}' {status_text}.")
+        if surface == "profile":
+            return RedirectResponse(f"/admin/klienci?client={id}&msg=saved#client-profile", status_code=303)
     return RedirectResponse("/admin/klienci?msg=saved", status_code=303)
 
 
@@ -1352,7 +1355,8 @@ async def update_customer(
     discount_percent: float = Form(0.0),
     notes: Optional[str] = Form(None),
     user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
+    surface: str = Form(""),
 ):
     if not user or user.role not in ["owner", "admin", "manager", "master"]: 
         return RedirectResponse("/", status_code=303)
@@ -1365,6 +1369,8 @@ async def update_customer(
         customer.notes = notes
         await db.commit()
         await log_action(db, user.business_id, user.id, "Оновлено клієнта", f"Профіль клієнта '{name}' оновлено.")
+        if surface == "profile":
+            return RedirectResponse(f"/admin/klienci?client={id}&msg=saved#client-profile", status_code=303)
     return RedirectResponse("/admin/klienci?msg=saved", status_code=303)
 
 

@@ -1,0 +1,70 @@
+<section class="workday-section" aria-labelledby="clients-title">
+  <header class="workday-heading"><h1 id="clients-title">{{ label }}</h1></header>
+  {% if saved %}<p class="workday-feedback" role="status">Зміни збережено.</p>{% endif %}
+  <div class="workday-directory">
+    <div class="workday-card">
+      <form class="workday-search" action="/admin/klienci">
+        <label><span>Пошук за ім’ям або номером</span><input id="client-query" name="q" type="search" maxlength="100" value="{{ q }}"></label>
+        <button class="workday-button">Знайти</button>
+        {% if q or selected %}<a class="workday-button" href="/admin/klienci">Скинути</a>{% endif %}
+      </form>
+      <ul class="workday-items">
+        {% for person in customers %}
+        <li class="workday-client">
+          <a class="workday-client-link" href="/admin/klienci?client={{ person.id }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}#client-profile"{% if selected and selected.id == person.id %} aria-current="true"{% endif %}>
+            <span class="workday-avatar" aria-hidden="true" data-i18n-ignore>{{ (person.name or 'Гість')[:1]|upper }}</span>
+            <span><strong data-i18n-ignore>{{ person.name or 'Гість' }}</strong>{% if person.phone_number %}<small data-i18n-ignore>{{ person.phone_number }}</small>{% endif %}</span>
+            {% if person.is_blocked %}<span class="workday-state" data-state="cancelled">Заблоковано</span>{% endif %}
+          </a>
+        </li>
+        {% else %}
+        <li class="workday-empty">{{ 'За цим запитом клієнтів не знайдено' if q else 'Клієнтів ще немає' }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% if selected %}
+    <section class="workday-card workday-form-card workday-client-profile" id="client-profile" aria-labelledby="client-profile-title">
+      <header class="workday-item-summary">
+        <div><h2 id="client-profile-title" data-i18n-ignore>{{ selected.name or 'Гість' }}</h2>
+          {% if selected.phone_number %}<p data-i18n-ignore>{{ selected.phone_number }}</p>{% endif %}
+        </div>
+        <button class="workday-button" type="button" data-customer-edit='{{ [selected.id, selected.name or "", selected.phone_number or "", selected.discount_percent, selected.notes or ""]|tojson }}'>Редагувати профіль</button>
+      </header>
+      {% if selected.discount_percent %}<p><span>Знижка</span> {{ '%g'|format(selected.discount_percent) }}%</p>{% endif %}
+      {% if selected.notes %}<h3>Нотатки</h3><p class="workday-note" data-i18n-ignore>{{ selected.notes }}</p>{% endif %}
+      <form action="/admin/toggle-client-block" method="post" onsubmit="return confirm(window.SafeOrbitI18N?.translate('Ви впевнені?') ?? 'Ви впевнені?');">
+        <input name="id" type="hidden" value="{{ selected.id }}">
+        <input name="surface" type="hidden" value="profile">
+        <button class="workday-button">{{ 'Розблокувати клієнта' if selected.is_blocked else 'Заблокувати клієнта' }}</button>
+      </form>
+      <h3>Історія візитів</h3>
+      <ol class="workday-history">
+        {% for visit in visits %}
+        <li><a href="/admin?day={{ visit.appointment_time.date().isoformat() }}&amp;view=list#day-agenda">
+          <span><time datetime="{{ visit.appointment_time.isoformat() }}">{{ visit.appointment_time.strftime('%d.%m.%Y %H:%M') }}</time><strong data-i18n-ignore>{{ visit.service_type }}</strong></span>
+          <span class="workday-state" data-state="{{ visit.status }}">{{ statuses.get(visit.status, 'Інше') }}</span>
+        </a></li>
+        {% else %}
+        <li>Візитів поки немає</li>
+        {% endfor %}
+      </ol>
+    </section>
+    {% endif %}
+  </div>
+</section>
+<div class="modal fade" id="editCustomerModal" tabindex="-1" aria-labelledby="editCustomerTitle">
+  <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title" id="editCustomerTitle">Редагування клієнта</h5><button type="button" class="btn-close" aria-label="Закрити" data-bs-dismiss="modal"></button></div>
+    <form action="/admin/update-customer" method="post">
+      <div class="modal-body workday-service-form">
+        <input type="hidden" name="id" id="editCustId">
+        <input name="surface" type="hidden" value="profile">
+        <label><span>Ім'я</span><input name="name" id="editCustName" required></label>
+        <label><span>Телефон</span><input name="phone" type="tel" id="editCustPhone"></label>
+        <label><span>Знижка (%)</span><input name="discount_percent" type="number" step="0.1" id="editCustDiscount"></label>
+        <label><span>Нотатки</span><textarea name="notes" id="editCustNotes" rows="3"></textarea></label>
+      </div>
+      <div class="modal-footer"><button type="submit" class="workday-button workday-primary">Зберегти зміни</button></div>
+    </form>
+  </div></div>
+</div>

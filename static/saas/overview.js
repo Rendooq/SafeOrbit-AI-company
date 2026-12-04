@@ -44,6 +44,18 @@
     });
   }
 
+  const visitFilter = board.querySelector("[data-visit-filter]");
+  if (visitFilter) {
+    const rows = [...board.querySelectorAll("[data-visit-state]")];
+    const select = visitFilter.querySelector("select");
+    const noMatches = board.querySelector("[data-visit-empty]");
+    visitFilter.hidden = false;
+    select.addEventListener("change", () => {
+      for (const row of rows) row.hidden = Boolean(select.value && row.dataset.visitState !== select.value);
+      noMatches.hidden = rows.some((row) => !row.hidden);
+    });
+  }
+
   const legacy = document.getElementById("legacy-workspace-content");
   const target = document.getElementById("legacy-tools");
   if (!legacy || !target) return;

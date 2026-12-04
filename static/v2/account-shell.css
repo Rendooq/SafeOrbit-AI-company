@@ -110,6 +110,9 @@ html body.radical-workspace #workspace-sidebar {
   border-radius: 9px !important;
   font-size: .8rem !important;
 }
+html body.radical-workspace .workspace-topbar .so-i18n-select {
+  width: 108px !important; min-width: 108px !important; max-width: 108px !important;
+}
 #workspace-command { border-radius: 16px; }
 #workspace-command .command-result { min-height: 40px; }
 .radical-workspace :is(#workspace-sidebar,.workspace-topbar,#workspace-command) :focus-visible {
@@ -134,9 +137,6 @@ html body.radical-workspace #workspace-sidebar {
   html body.radical-workspace .workspace-topbar #workspace-menu-toggle {
     width: 42px !important; min-width: 42px !important; max-width: 42px !important;
     flex: 0 0 42px !important; padding-inline: 0 !important;
-  }
-  html body.radical-workspace .workspace-topbar .so-i18n-select {
-    width: 108px !important; min-width: 108px !important; max-width: 108px !important;
   }
 }
 @media (max-width: 500px) {

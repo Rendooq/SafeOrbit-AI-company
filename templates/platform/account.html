@@ -44,14 +44,12 @@
     {% endif %}
 
     {% if is_overview %}<div class="customer-dashboard">{% endif %}
-    {% if is_overview or section == 'visits' %}
+    {% if is_overview %}
     <section class="customer-region" aria-label="Візити">
-      {% if is_overview %}
       <div class="customer-region-head">
         <h2>Ваші візити</h2>
         {% if rows %}<a class="customer-link" href="/maistry/account/visits"><span>Усі візити</span> {{ icon('arrow') }}</a>{% endif %}
       </div>
-      {% endif %}
       <div class="customer-stack">
         {% for appointment, business, specialist, review, listed in rows %}
           {% set highlight_visit = is_overview and loop.first %}
@@ -67,6 +65,26 @@
         {% endfor %}
       </div>
     </section>
+    {% endif %}
+
+    {% if section == 'visits' %}
+    <div class="customer-visit-groups">
+      {% for label, grouped_visits in visit_groups %}
+      <section class="customer-region" aria-labelledby="visit-group-{{ loop.index }}">
+        <div class="customer-region-head"><h2 id="visit-group-{{ loop.index }}">{{ label }}</h2></div>
+        <div class="customer-stack">
+          {% for appointment, business, specialist, review, listed in grouped_visits %}
+          {% set highlight_visit = false %}
+          {% include "platform/account-visit.html" %}
+          {% else %}
+          <div class="platform-panel customer-empty customer-empty-compact">
+            <span class="customer-spot">{{ icon('visits') }}</span><p>Візитів поки немає</p>
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+      {% endfor %}
+    </div>
     {% endif %}
 
     {% if is_overview %}

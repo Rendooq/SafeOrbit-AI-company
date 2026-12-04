@@ -9,6 +9,23 @@
   for (const button of document.querySelectorAll("[data-print]")) {
     button.addEventListener("click", () => window.print());
   }
+  const serviceFilter = document.querySelector("[data-service-filter]");
+  if (serviceFilter) {
+    const input = serviceFilter.querySelector("input");
+    const rows = [...document.querySelectorAll("[data-service-name]")];
+    const empty = document.querySelector("[data-service-empty]");
+    const filterServices = () => {
+      const language = document.documentElement.lang;
+      const query = input.value.trim().toLocaleLowerCase(language);
+      for (const row of rows) {
+        row.hidden = !row.dataset.serviceName.toLocaleLowerCase(language).includes(query);
+      }
+      empty.hidden = rows.some((row) => !row.hidden);
+    };
+    serviceFilter.hidden = false;
+    input.addEventListener("input", filterServices);
+    filterServices();
+  }
   const addColumn = document.querySelector("[data-add-column]");
   const columns = document.querySelector("[data-columns]");
   const columnTemplate = document.querySelector("[data-column-template]");

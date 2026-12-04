@@ -2,8 +2,11 @@
 {% block title %}{{ 'Вхід' if mode == 'login' else 'Кабінет клієнта' }} — SafeOrbit{% endblock %}
 {% block meta %}<meta name="robots" content="noindex">{% endblock %}
 {% block links %}<a href="/maistry">← У каталог</a>{% endblock %}
-{% block layout %}narrow-frame{% endblock %}
+{% block surface %}market-client-auth{% endblock %}
+{% block layout %}client-auth-frame{% endblock %}
 {% block content %}
+<div class="market-auth-layout">
+<div class="market-auth-photo" aria-hidden="true"></div>
 <section class="platform-panel auth-surface">
   <p class="platform-kicker">Кабінет клієнта</p>
   {% if mode == 'login' %}
@@ -41,4 +44,5 @@
   <a href="{{ '/maistry/login' if mode == 'login-verify' else '/maistry/register' }}?next={{ next|urlencode }}">{{ 'Повторити вхід' if mode == 'login-verify' else 'Надіслати код знову' }}</a>
   {% endif %}
 </section>
+</div>
 {% endblock %}

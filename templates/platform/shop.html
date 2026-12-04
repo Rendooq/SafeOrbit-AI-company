@@ -45,16 +45,22 @@
 <nav class="shop-sections" aria-label="Навігація">
   {% if services %}<a href="#services">Послуги</a>{% endif %}
   {% if team and not profile %}<a href="#team">Майстри</a>{% endif %}
-  {% if photos %}<a href="#portfolio">Фото закладу</a>{% endif %}
+  {% if photos %}<a href="#portfolio">Фото закладу <span>({{ photos|length }})</span></a>{% endif %}
   <a href="#reviews">Відгуки</a>
 </nav>
 <div class="detail-grid shop-detail">
   <div class="records">
     <section class="platform-panel" id="services">
       <h2>Послуги</h2>
+      {% if services|length > 1 %}
+      <label class="shop-service-filter" hidden data-service-filter><span>Пошук послуги</span>
+        <input type="search" placeholder="Наприклад, чоловіча стрижка">
+      </label>
+      <p class="fine shop-service-empty" role="status" hidden data-service-empty>Послуг за цим запитом немає.</p>
+      {% endif %}
       <ul class="shop-services">
         {% for item in services %}
-        <li{% if selected and selected.id == item.id %} class="shop-service-selected"{% endif %}>
+        <li data-service-name="{{ item.name }}"{% if selected and selected.id == item.id %} class="shop-service-selected"{% endif %}>
           <div><h3 translate="no">{{ item.name }}</h3><small>{{ item.duration }} <span>хв</span></small></div>
           <div class="shop-service-action">
             <strong>{{ '%g'|format(item.price) }} <span>грн</span></strong>

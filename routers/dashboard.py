@@ -812,7 +812,7 @@ async def owner_dash(request: Request, user: User = Depends(get_current_user), d
     # Insert feature styling before the final contrast/theme override.
     theme_link = '<link rel="stylesheet" href="/static/v2/theme.css'
     return rendered.replace(theme_link,
-        '<link rel="stylesheet" href="/static/v2/overview.css?v=agenda3">' + theme_link, 1)
+        '<link rel="stylesheet" href="/static/v2/overview.css?v=studio-agenda">' + theme_link, 1)
 
 REPORT_ROLES = {"owner", "admin", "manager"}
 REPORT_STATUS = {"completed": "Завершено", "cancelled": "Скасовано",

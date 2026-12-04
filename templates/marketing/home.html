@@ -24,10 +24,10 @@
   <link rel="icon" href="/static/v2/brand.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/v2/core.css?v=radical-final">
   <link rel="stylesheet" href="/static/v2/studio-home.css?v=booking-home">
-  <link rel="stylesheet" href="/static/v2/booking-home.css?v=1">
+  <link rel="stylesheet" href="/static/v2/booking-home.css?v=studio-market">
   <script src="/static/locales/catalog.js?v=complete-locales1" defer></script>
   <script src="/static/locales/platform.js?v=complete-locales1" defer></script>
-  <script src="/static/locales/studio.js?v=booking-home" defer></script>
+  <script src="/static/locales/studio.js?v=studio-market" defer></script>
   <script src="/static/locales/business-tools.js" defer></script>
   <script src="/static/locales/widget.js?v=demo-booking" defer></script>
   <script src="/static/i18n.js?v=complete-locales1" defer></script>
@@ -68,6 +68,9 @@
           <p>Послуги поруч, вільні години та запис на зручний час.</p>
           <a class="booking-hero-account" href="/maistry/account">{{ icon('person') }} <span>Мої візити</span>{{ icon('arrow') }}</a>
         </div>
+        <div class="booking-hero-image">
+          <img src="/static/v2/marketplace-salon.webp" width="760" height="500" alt="" fetchpriority="high">
+        </div>
         <form class="booking-search" action="/maistry#results" method="get" role="search" aria-label="Знайти майстра">
           <label><span>Послуга, майстер або заклад</span><input name="q" type="search" maxlength="100" placeholder="Наприклад, чоловіча стрижка"></label>
           <label><span>Місто</span><input name="city" type="search" maxlength="100"></label>
@@ -76,9 +79,9 @@
         </form>
       </div>
       <nav class="booking-categories" aria-label="Категорії">
-        <a href="/maistry#results">Усі послуги</a>
+        <a href="/maistry#results"><span>Усі послуги</span> {{ icon('orbit') }}</a>
         {% for key, label in marketplace_categories.items() %}
-          <a href="/maistry?category={{ key }}#results">{{ label }}</a>
+          <a href="/maistry?category={{ key }}#results"><span>{{ label }}</span>{{ icon('arrow') }}</a>
         {% endfor %}
       </nav>
     </section>

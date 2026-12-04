@@ -70,7 +70,15 @@ async def account_screen(request, db, section, *, done="", error="", status=200)
             .where(MarketplaceVoucher.client_id == client.id).order_by(MarketplaceVoucher.id.desc()).limit(100))
         wallet = [(voucher, label, vouchers.status(voucher, visit), listed and active)
                   for voucher, label, visit, listed, active in (await db.execute(query)).all()]
-    return shell("account", status=status, error=error, client=client, avatar=bool(avatar), section=section, sections=SECTIONS,
+    visit_groups = ()
+    if section == "visits":
+        upcoming, past = [], []
+        for row in rows:
+            appointment = row[0]
+            target = upcoming if appointment.status == "confirmed" and appointment.appointment_time > timestamp else past
+            target.append(row)
+        visit_groups = (("Майбутні візити", upcoming[::-1]), ("Історія візитів", past))
+    return shell("account", visit_groups=visit_groups, status=status, error=error, client=client, avatar=bool(avatar), section=section, sections=SECTIONS,
                  rows=rows, saved=saved, wallet=wallet, statuses=STATUSES, now=timestamp, done=done)
 
 

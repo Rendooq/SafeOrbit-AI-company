@@ -336,6 +336,9 @@ html body.radical-workspace .status-pill.confirmed{
   .platform.customer-account .mast select.language-select{min-width:105px;max-width:105px;padding-inline:6px}
 }
 @media(max-width:360px){
+  html body.radical-workspace .workspace-topbar .so-i18n-select{
+    font-size:.75rem!important;padding-inline:5px 3px!important
+  }
   .studio-home .masthead .brand-v2{font-size:1.04rem;gap:6px}
   .studio-home .masthead .brand-v2 img{width:24px;height:24px}
   .studio-home .mast-tools .language-select{width:100px;max-width:100px;padding-inline:5px}

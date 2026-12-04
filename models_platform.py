@@ -90,6 +90,12 @@ class MarketplacePhoto(Base):
     content: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
 
 
+class MarketplaceMasterPhoto(Base):
+    __tablename__ = "marketplace_master_photos"
+    master_id: Mapped[int] = mapped_column(ForeignKey("masters.id", ondelete="CASCADE"), primary_key=True)
+    content: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
+
+
 class MarketplaceListingCategory(Base):
     __tablename__ = "marketplace_listing_categories"
     business_id: Mapped[int] = mapped_column(ForeignKey("marketplace_listings.business_id", ondelete="CASCADE"), primary_key=True)

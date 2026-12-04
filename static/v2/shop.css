@@ -1,51 +1,118 @@
-.shop-profile .shop-head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+.shop-breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: clamp(.9rem, 3vw, 2.4rem);
-  margin: clamp(.8rem, 2.3vw, 1.85rem) 0 1.3rem;
-  padding: clamp(1rem, 3.2vw, 2.4rem);
-  background: var(--platform-tint);
+  gap: .55rem;
+  padding-block: 1.15rem .65rem;
+  color: var(--platform-dim);
+}
+.shop-head {
+  display: grid;
+  min-width: 0;
+  gap: clamp(.85rem, 3vw, 2.45rem);
+  align-items: center;
+  margin-bottom: .85rem;
+  padding: clamp(.85rem, 2.5vw, 1.65rem);
   border: 1px solid var(--platform-border);
-  border-radius: 20px;
+  border-radius: 22px;
+  background: var(--platform-tint);
 }
-.shop-profile .shop-head:has(.shop-cover) {
-  grid-template-columns: minmax(0, 1fr) minmax(0, .8fr);
+.shop-head:has(.shop-top-photos) { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
+.shop-top-photos { display: grid; min-width: 0; gap: .4rem; }
+.shop-top-photos :is(a, img) { display: block; min-width: 0; }
+.shop-top-photos img { width: 100%; height: auto; object-fit: cover; border-radius: 12px; }
+.shop-top-photos .shop-cover { aspect-ratio: 16 / 9; }
+.shop-top-photos .shop-portrait { aspect-ratio: 4 / 3; object-position: center 38%; max-height: 405px; }
+.shop-thumbs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(88px, 100%), 1fr)); gap: .4rem; }
+.shop-thumbs img { aspect-ratio: 16 / 8; }
+.shop-identity { min-width: 0; }
+.shop-identity h1 { margin: 0 0 .45rem; font-size: clamp(2rem,4.7vw,3.8rem); }
+.shop-identity :is(.shop-address,.shop-description) { color: var(--platform-dim); }
+.shop-identity p:last-of-type { margin-bottom: .9rem; }
+.shop-rating-summary {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .35rem;
+  min-height: 38px;
+  margin-bottom: .5rem;
+  font-size: .9rem;
+  font-weight: 720;
 }
-.shop-head .shop-identity { min-width: 0; }
-.shop-head .platform-kicker { margin-top: 1rem; margin-bottom: 0; }
-.shop-head .shop-cover { display: block; width: 100%; height: auto; aspect-ratio: 16/10; object-fit: cover; border-radius: 13px; }
-.shop-sections { display: flex; flex-wrap: wrap; gap: .3rem .6rem; }
+.shop-profile .shop-quick-book { margin-top: .2rem; }
+.shop-sections { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 1rem; }
 .shop-sections a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
+  padding: .3rem .85rem;
   color: var(--platform-text);
-  font-size: .89rem;
+  background: var(--platform-panel);
+  border: 1px solid var(--platform-border);
+  border-radius: 30px;
+  text-decoration: none;
+  font-size: .9rem;
   font-weight: 750;
 }
-.shop-profile .shop-quick-book { margin-top: .35rem; }
-.shop-profile .shop-detail { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 1.25rem; }
+.shop-sections a:hover { color: var(--platform-accent); border-color: var(--platform-accent); }
+.shop-profile .shop-detail { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 1.15rem; }
+.shop-profile .shop-detail > .records:only-child { grid-column: 1 / -1; }
 .shop-profile .shop-detail .platform-panel { scroll-margin-top: 1rem; }
 .shop-profile .booking-panel { position: sticky; top: 1rem; border-top: 4px solid var(--platform-accent); }
 .shop-profile .booking-panel form > .platform-button, .shop-profile .booking-panel > .platform-button { width: 100%; }
-.shop-services { margin: 0; padding: 0; list-style: none; }
+.shop-booking-selection {
+  display: grid;
+  gap: .15rem;
+  margin-bottom: .9rem;
+  padding: .65rem .8rem;
+  border-radius: .55rem;
+  color: var(--platform-text);
+  background: var(--platform-tint);
+}
+.shop-booking-selection small { color: var(--platform-dim); }
+.shop-profile .booking-panel > .fine { margin-top: .85rem; }
+.shop-profile .booking-panel .slot-preview { margin-bottom: .85rem; }
+.shop-services, .shop-team { margin: 0; padding: 0; list-style: none; }
 .shop-services li {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: .65rem;
-  padding-block: .8rem;
+  padding: .8rem .35rem;
   border-block-end: 1px solid var(--platform-border);
 }
+.shop-services li:last-child { border-block-end: 0; }
 .shop-services li > div { min-width: 0; overflow-wrap: anywhere; }
-.shop-services li:last-child { padding-bottom: 0; border-block-end: 0; }
-.shop-services small { display: block; color: var(--platform-dim); }
+.shop-services h3 { margin: 0 0 .15rem; font-size: 1rem; }
+.shop-services small, .shop-master-name small { display: block; color: var(--platform-dim); }
+.shop-service-selected { background: var(--platform-tint); }
 .shop-service-action { display: flex; align-items: center; justify-content: end; gap: .55rem; flex-wrap: wrap; text-align: end; }
 .shop-profile .shop-service-action .platform-button { padding-inline: .75rem; font-size: .89rem; }
-.shop-profile .booking-panel .slot-preview { margin-bottom: .85rem; }
-@media (max-width: 700px) {
-  .shop-profile .shop-head:has(.shop-cover), .shop-profile .shop-detail { grid-template-columns: minmax(0, 1fr); }
-  .shop-head .shop-cover { max-height: 230px; }
+.shop-team { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 185px),1fr)); gap: .65rem; }
+.shop-master {
+  display: flex;
+  height: 100%;
+  min-height: 74px;
+  align-items: center;
+  gap: .55rem;
+  flex-wrap: wrap;
+  padding: .65rem;
+  border: 1px solid var(--platform-border);
+  border-radius: .7rem;
+  text-decoration: none;
+}
+.shop-master:hover { border-color: var(--platform-accent); }
+.shop-master img { width: 46px; height: 46px; border-radius: .6rem; object-fit: cover; }
+.shop-master-name { flex: 1 1 90px; color: var(--platform-text); overflow-wrap: anywhere; }
+.shop-master-link { flex-basis: 100%; font-size: .82rem; font-weight: 750; }
+.shop-review-head { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem .7rem; }
+.shop-review-head .rating { margin-left: auto; }
+@media (max-width: 710px) {
+  .shop-head:has(.shop-top-photos), .shop-profile .shop-detail { grid-template-columns: minmax(0, 1fr); }
+  .shop-head.shop-head-portrait { grid-template-columns: minmax(72px, 1fr) minmax(0, 2.5fr); }
+  .shop-head-portrait .shop-top-photos { align-self: start; }
+  .shop-top-photos .shop-portrait { aspect-ratio: 1; }
+  .shop-top-photos .shop-cover:not(.shop-portrait) { max-height: 176px; }
+  .shop-thumbs img { max-height: 47px; }
   .shop-profile .booking-panel { position: static; grid-row: auto; }
 }

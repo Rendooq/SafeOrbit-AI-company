@@ -1,7 +1,7 @@
 {% extends "platform/base.html" %}
 {% block title %}Знайти барбершоп або майстра — SafeOrbit{% endblock %}
 {% block meta %}<meta name="description" content="Знайдіть барбершоп, салон або майстра. Перегляньте послуги, ціни, відгуки й доступний час для запису."><link rel="canonical" href="https://safeorbit.com.pl/maistry">{% endblock %}
-{% block styles %}<link rel="stylesheet" href="/static/v2/discovery.css?v=3">{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/v2/discovery.css?v=4">{% endblock %}
 {% block surface %}marketplace{% endblock %}
 {% block layout %}market-body{% endblock %}
 {% block links %}
@@ -16,7 +16,6 @@
         <h1 id="discovery-title">Знайдіть свого майстра.</h1>
         <p>Від стрижки до масажу. Знайдіть місце, оберіть зручний час і запишіться онлайн.</p>
       </div>
-      <div class="discovery-photo" aria-hidden="true"></div>
     </div>
     <form class="discovery-form" id="market-search" action="/maistry#results" method="get" role="search">
       {% if category %}<input type="hidden" name="category" value="{{ category }}">{% endif %}
@@ -24,7 +23,7 @@
       <div class="discovery-search">
         <label class="discovery-service"><span>Послуга, майстер або заклад</span><input name="q" placeholder="Наприклад, чоловіча стрижка" maxlength="100" value="{{ q }}"></label>
         <label><span>Місто</span><input name="city" maxlength="100" value="{{ city }}"></label>
-        <label><span>Дата</span><input type="date" name="day" value="{{ day }}"></label>
+        <label><span>Дата</span><input type="date" name="day" value="{{ day }}" min="{{ today }}" max="{{ max_day }}"></label>
         <button class="platform-button" type="submit">Шукати <span aria-hidden="true">↗</span></button>
       </div>
       <details class="discovery-more" {% if max_price %}open{% endif %}>
@@ -60,11 +59,14 @@
     <div class="discovery-grid">
     {% for row in results %}
       {% set url = '/maistry/zaklad/' ~ row.id %}
+      {% set detail_url = url ~ ('?day=' ~ day if day else '') %}
+      {% set offerings = service_previews.get(row.id, []) %}
       <article class="discovery-card" id="shop-{{ row.id }}">
-        <a class="discovery-cover" href="{{ url }}{% if day %}?day={{ day }}{% endif %}" aria-label="{{ row.name }}" translate="no">
-          {% if row.photo_id %}<img src="/maistry/photo/{{ row.photo_id }}" alt="" loading="lazy" width="400" height="280">
-          {% else %}<div class="studio-monogram" aria-hidden="true">{{ row.name[:1]|upper }}</div>{% endif %}
+        {% if row.photo_id %}
+        <a class="discovery-cover" href="{{ detail_url }}" aria-label="{{ row.name }}" translate="no">
+          <img src="/maistry/photo/{{ row.photo_id }}" alt="" loading="lazy" width="420" height="270">
         </a>
+        {% endif %}
         {% if client %}
         <form method="post" action="{{ url }}/favorite" class="discovery-favorite">
           {% for key,value in [('q',q), ('city',city), ('day',day), ('max_price',max_price), ('category',category), ('sort',sort), ('saved','true' if saved else ''), ('page',page)] %}{% if value %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}
@@ -74,12 +76,24 @@
         </form>
         {% endif %}
         <div class="discovery-card-copy">
-          {% if row.review_count %}<p class="discovery-rating"><span aria-hidden="true">★</span> {{ '%.1f'|format(row.rating) }} <small>({{ row.review_count }})</small></p>{% endif %}
-          <h3><a href="{{ url }}{% if day %}?day={{ day }}{% endif %}" translate="no">{{ row.name }}</a></h3>
-          <p class="discovery-address" translate="no">{{ row.city }}, {{ row.address }}</p>
+          <div class="discovery-card-heading">
+            <h3><a href="{{ detail_url }}" translate="no">{{ row.name }}</a></h3>
+            <p class="discovery-address" translate="no">{{ row.city }}, {{ row.address }}</p>
+            {% if row.review_count %}<a class="discovery-rating" href="{{ detail_url }}#reviews"><span aria-hidden="true">★</span> <strong>{{ '%.1f'|format(row.rating) }} / 5</strong> <small><span>Відгуки</span> ({{ row.review_count }})</small></a>{% endif %}
+          </div>
+          {% if offerings %}
+          <ul class="discovery-services" aria-label="Послуги">
+            {% for service in offerings %}
+            <li><a href="{{ url }}?service_id={{ service.id }}{% if day %}&amp;day={{ day }}{% endif %}#booking">
+              <span><strong translate="no">{{ service.name }}</strong><small>{{ service.duration }} <span>хв</span></small></span>
+              <strong>{{ '%g'|format(service.price) }} <span>грн</span></strong>
+            </a></li>
+            {% endfor %}
+          </ul>
+          {% endif %}
           <div class="discovery-card-foot">
-            <span>{% if row.price is not none %}від <strong>{{ '%g'|format(row.price) }} грн</strong>{% endif %}</span>
-            <a href="{{ url }}{% if day %}?day={{ day }}{% endif %}">Відкрити профіль <span aria-hidden="true">↗</span></a>
+            <a class="discovery-profile-link" href="{{ detail_url }}">Відкрити профіль</a>
+            {% if offerings %}<a class="platform-button" href="{{ detail_url }}#booking">Забронювати візит <span aria-hidden="true">↗</span></a>{% endif %}
           </div>
         </div>
       </article>
@@ -91,6 +105,7 @@
       {% if saved %}<a href="/maistry#results">Перейти до каталогу</a>
       {% elif filtered %}<p>Спробуйте інше місто, дату або назву послуги.</p>
       {% else %}<p>Тут з’являються заклади, які відкрили онлайн-запис.</p>
+        <a class="platform-button secondary" href="/login-demo?view=booking">Спробувати демозапис</a>
         {% if can_publish_listing %}<a href="/workspace/listing">Опублікувати свій заклад</a>{% endif %}
       {% endif %}
     </div>

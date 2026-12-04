@@ -2,7 +2,7 @@
 import re
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import func, select, update
+from sqlalchemy import exists, func, select, update
 
 from config import UA_TZ
 from models import Appointment, Business, Master, MasterService, Service
@@ -20,13 +20,37 @@ CATEGORIES = {
 }
 
 
+def bookable_service():
+    assigned = exists().where(MasterService.master_id == Master.id).correlate(Master)
+    offered = exists().where(MasterService.master_id == Master.id,
+                             MasterService.service_id == Service.id).correlate(Master, Service)
+    return exists().where(Master.business_id == Service.business_id, Master.is_active.is_(True),
+                          ~assigned | offered).correlate(Service)
+
+
+async def service_previews(db, business_ids, max_price=0):
+    if not business_ids:
+        return {}
+    services = select(Service.business_id, Service.id, Service.name, Service.price, Service.duration, func.row_number().over(
+        partition_by=Service.business_id, order_by=(Service.price, Service.name, Service.id)).label("rank")).where(
+        Service.business_id.in_(business_ids), Service.duration.between(1, 720), Service.price >= 0, bookable_service())
+    if max_price:
+        services = services.where(Service.price <= max_price)
+    ranked = services.subquery()
+    rows = (await db.execute(select(ranked).where(ranked.c.rank <= 3).order_by(ranked.c.business_id, ranked.c.rank))).all()
+    previews = {}
+    for row in rows:
+        previews.setdefault(row.business_id, []).append(row)
+    return previews
+
+
 def published_listings():
     ratings = (select(Appointment.business_id.label("bid"), func.avg(MarketplaceReview.rating).label("rating"),
                      func.count(MarketplaceReview.rating).label("review_count"))
         .join(MarketplaceReview, MarketplaceReview.appointment_id == Appointment.id)
         .where(Appointment.status == "completed").group_by(Appointment.business_id).subquery())
     minimum = (select(func.min(Service.price)).where(Service.business_id == Business.id, Service.price >= 0,
-                                                       Service.duration > 0, Service.duration <= 720).scalar_subquery())
+                                                       Service.duration.between(1, 720), bookable_service()).scalar_subquery())
     photo_id = select(func.min(MarketplacePhoto.id)).where(MarketplacePhoto.business_id == Business.id).scalar_subquery()
     return (select(Business.id, Business.name, MarketplaceListing.city, MarketplaceListing.address,
                        MarketplaceListing.description, minimum.label("price"), ratings.c.rating, ratings.c.review_count,

@@ -16,7 +16,7 @@ from config import SECRET_KEY
 from dependencies import can_access_workspace, get_current_user
 from models import ActionLog, Appointment, Business, Customer, Master, Service
 from models_platform import (MarketplaceClient, MarketplaceFavorite, MarketplaceListing, MarketplaceListingCategory,
-                             MarketplacePhoto, MarketplaceReview, MarketplaceVisit, MarketplaceVoucher)
+                             MarketplaceMasterPhoto, MarketplacePhoto, MarketplaceReview, MarketplaceVisit, MarketplaceVoucher)
 from routers.workspace import redirect, shell, uploaded, workspace_user
 from services.workspace_tools import ToolError
 from services import marketplace as calendar
@@ -140,9 +140,12 @@ async def directory(request: Request, city: str = "", q: str = "", max_price: st
         if len(results) >= 19:
             break
     await iter_rows.close()
+    previews = await calendar.service_previews(db, [row.id for row in results[:18]], max_price)
+    today = calendar.now().date()
     filters = {"city": city, "q": q, "max_price": max_price or "", "day": day, "sort": sort, "saved": "true" if saved else "false"}
     return shell("directory", results=results[:18], client=client, city=city, q=q, category=category, sort=sort, saved=saved,
                  favorites=favorites, categories=CATEGORIES, day=day, max_price=max_price, page=page, next_page=len(results) > 18,
+                 service_previews=previews, today=today.isoformat(), max_day=(today + timedelta(days=60)).isoformat(),
                  search=urlencode({**filters, "category": category}), category_search=urlencode(filters),
                  filtered=bool(city or q or max_price or day or category or saved), can_publish_listing=can_manage_listing(user))
 
@@ -171,42 +174,86 @@ async def change_favorite(business_id: int, request: Request, db: AsyncSession =
     return redirect(PREFIX + "?" + urlencode({field: value for field, value in filters.items() if value}) + f"#shop-{business_id}")
 
 
-async def shop_page(business_id, request, db, *, day="", service_id=0, master_id=0, visit_id=0, error="", status=200):
+async def shop_page(business_id, request, db, *, day="", service_id=0, master_id=0, visit_id=0, profile_id=0,
+                    error="", status=200):
     business, listing = await get_listing(db, business_id)
     client = await current_client(request, db)
-    services, team, mapping = await calendar.services_and_team(db, business_id)
-    selected = next((item for item in services if item.id == service_id), None)
+    services, full_team, mapping = await calendar.services_and_team(db, business_id)
+    profile = next((person for person in full_team if person.id == profile_id), None)
+    if profile_id and not profile:
+        raise HTTPException(404, "Профіль майстра недоступний.")
+    team = [profile] if profile else full_team
+    if profile:
+        master_id = profile.id
+
+    bookable = set().union(*(mapping[person.id] for person in team))
+    offerings = [item for item in services if item.id in bookable]
+    selected = next((item for item in offerings if item.id == service_id), None)
     specialist = next((m for m in team if m.id == master_id and selected and selected.id in mapping[m.id]), None)
-    chosen_day = calendar.date_in_range(day) if day else calendar.now().date()
-    slots = []
-    wallet = ()
+    today = calendar.now().date()
+    chosen_day = calendar.date_in_range(day) if day else today
+    slots, wallet = [], ()
     if specialist and chosen_day:
         busy = await calendar.occupied(db, business_id, chosen_day, [specialist.id], services, exclude=visit_id or None)
         slots = calendar.free_slots(listing, specialist, selected, chosen_day, busy)
         if client and not visit_id and selected.price > 0:
             available = (await db.scalars(vouchers.available_vouchers(client.id, business_id, chosen_day))).all()
             wallet = [(item, vouchers.net_price(selected.price, item)) for item in available]
-    reviews = (await db.execute(select(MarketplaceReview, MarketplaceClient.name, Master.name)
+
+    review_scope = [Appointment.business_id == business.id, Appointment.status == "completed"]
+    if profile:
+        review_scope.append(Appointment.master_id == profile.id)
+    rating, review_count = (await db.execute(
+        select(func.avg(MarketplaceReview.rating), func.count(MarketplaceReview.appointment_id))
+        .join(Appointment, Appointment.id == MarketplaceReview.appointment_id).where(*review_scope))).one()
+    reviews = (await db.execute(select(MarketplaceReview, MarketplaceClient.name, Master.name, Appointment.service_type)
         .join(Appointment, Appointment.id == MarketplaceReview.appointment_id)
         .join(MarketplaceVisit, MarketplaceVisit.appointment_id == Appointment.id)
         .join(MarketplaceClient, MarketplaceClient.id == MarketplaceVisit.client_id)
-        .outerjoin(Master, Master.id == Appointment.master_id)
-        .where(Appointment.business_id == business.id, Appointment.status == "completed")
-        .order_by(MarketplaceReview.created_at.desc()).limit(30))).all()
-    photos = (await db.execute(select(MarketplacePhoto.id, MarketplacePhoto.caption)
-                               .where(MarketplacePhoto.business_id == business_id).order_by(MarketplacePhoto.id))).all()
+        .outerjoin(Master, (Master.id == Appointment.master_id) & (Master.business_id == Appointment.business_id))
+        .where(*review_scope).order_by(MarketplaceReview.created_at.desc(), MarketplaceReview.appointment_id.desc()).limit(30))).all()
+    photos = [] if profile else (await db.execute(select(MarketplacePhoto.id, MarketplacePhoto.caption)
+        .where(MarketplacePhoto.business_id == business_id).order_by(MarketplacePhoto.id))).all()
+    portraits = set((await db.scalars(select(MarketplaceMasterPhoto.master_id)
+                    .where(MarketplaceMasterPhoto.master_id.in_([person.id for person in team])))).all())
+    booking_team = [m for m in team if mapping[m.id] and (not selected or selected.id in mapping[m.id])]
+    booking_path = PREFIX + f"/zaklad/{business_id}"
+    if visit_id:
+        booking_path = PREFIX + f"/visits/{visit_id}/move"
+    elif profile:
+        booking_path += f"/master/{profile.id}"
+    query = urlencode({"day": day, "service_id": service_id, "master_id": master_id})
     return shell("shop", status=status, error=error, client=client, business=business, listing=listing,
-                 services=services, team=[m for m in team if not selected or selected.id in mapping[m.id]],
-                 reviews=reviews, photos=photos, wallet=wallet, day=str(chosen_day or ""), today=str(calendar.now().date()),
-                 max_day=str(calendar.now().date()+timedelta(days=60)), service_id=service_id,
+                 services=offerings, team=team, booking_team=booking_team, selected=selected, profile=profile,
+                 portraits=portraits, rating=rating, review_count=review_count, reviews=reviews, photos=photos,
+                 wallet=wallet, day=str(chosen_day or ""), today=today.isoformat(), max_day=(today+timedelta(days=60)).isoformat(),
                  master_id=master_id, slots=[slot.strftime("%H:%M") for slot in slots], visit_id=visit_id,
-                 back=request.url.path + "?" + urlencode({"day": day, "service_id": service_id, "master_id": master_id}))
+                 booking_path=booking_path, back=booking_path + "?" + query)
 
 
 @router.get(PREFIX + "/zaklad/{business_id}")
 async def shop(business_id: int, request: Request, day: str = "", service_id: int = 0, master_id: int = 0,
                db: AsyncSession = Depends(get_db)):
     return await shop_page(business_id, request, db, day=day, service_id=service_id, master_id=master_id)
+
+
+@router.get(PREFIX + "/zaklad/{business_id}/master/{profile_id}")
+async def master_profile(business_id: int, profile_id: int, request: Request, day: str = "", service_id: int = 0,
+                         db: AsyncSession = Depends(get_db)):
+    if profile_id < 1:
+        raise HTTPException(404)
+    return await shop_page(business_id, request, db, day=day, service_id=service_id, profile_id=profile_id)
+
+
+@router.get(PREFIX + "/zaklad/{business_id}/master/{profile_id}/photo")
+async def master_photo(business_id: int, profile_id: int, db: AsyncSession = Depends(get_db)):
+    data = await db.scalar(select(MarketplaceMasterPhoto.content).join(Master, Master.id == MarketplaceMasterPhoto.master_id)
+        .join(Business, Business.id == Master.business_id).join(MarketplaceListing, MarketplaceListing.business_id == Business.id)
+        .where(Master.id == profile_id, Master.business_id == business_id, Master.is_active.is_(True),
+               Business.is_active.is_(True), MarketplaceListing.published.is_(True)))
+    if not data:
+        raise HTTPException(404)
+    return Response(data, media_type="image/jpeg")
 
 
 def local_next(value):
@@ -507,7 +554,9 @@ async def listing_settings(user=Depends(listing_user), db: AsyncSession = Depend
                                .where(MarketplacePhoto.business_id == user.business_id).order_by(MarketplacePhoto.id))).all()
     categories = (await db.scalars(select(MarketplaceListingCategory.category).where(
         MarketplaceListingCategory.business_id == user.business_id))).all()
-    return shell("listing", workspace_nav=True, business=user.business, listing=listing, days=DAYS, services=services, team=team,
+    portraits = set((await db.scalars(select(MarketplaceMasterPhoto.master_id)
+                    .where(MarketplaceMasterPhoto.master_id.in_([person.id for person in team])))).all())
+    return shell("listing", portraits=portraits, workspace_nav=True, business=user.business, listing=listing, days=DAYS, services=services, team=team,
                  photos=photos, categories=CATEGORIES, chosen_categories=categories)
 
 
@@ -605,3 +654,33 @@ async def remove_photo(photo_id: int, user=Depends(listing_user), db: AsyncSessi
     await db.execute(delete(MarketplacePhoto).where(MarketplacePhoto.id == photo_id, MarketplacePhoto.business_id == user.business_id))
     await db.commit()
     return redirect("/workspace/listing#photos")
+
+
+
+@router.post("/workspace/listing/master/{master_id}/photo")
+async def update_master_photo(master_id: int, request: Request, user=Depends(listing_user), db: AsyncSession = Depends(get_db)):
+    master = await db.scalar(select(Master).where(Master.id == master_id, Master.business_id == user.business_id,
+                                                 Master.is_active.is_(True)))
+    if not master:
+        raise HTTPException(404)
+    if not await db.get(MarketplaceListing, user.business_id):
+        raise HTTPException(409, "Спочатку збережіть профіль.")
+    form = await request.form()
+    content = None
+    if form.get("remove") != "yes":
+        try:
+            _, _, raw = await uploaded(form, kinds={"jpg", "png"})
+            content = await run_in_threadpool(clean_photo, raw, (800, 800))
+        except (ToolError, ValueError, OSError):
+            raise HTTPException(422, "Додайте придатне до перегляду фото JPG або PNG до 4 МБ.")
+    await calendar.lock_calendar(db, user.business_id)
+    existing = await db.get(MarketplaceMasterPhoto, master.id)
+    if content is None:
+        if existing:
+            await db.delete(existing)
+    elif existing:
+        existing.content = content
+    else:
+        db.add(MarketplaceMasterPhoto(master_id=master.id, content=content))
+    await db.commit()
+    return redirect("/workspace/listing#master-photos")

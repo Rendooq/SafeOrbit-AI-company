@@ -25,6 +25,22 @@
   <p>Вільний час визначається за цим графіком, годинами майстра й наявними записами.</p><a href="/admin/settings">Редагувати команду та послуги ↗</a></aside>
 </div>
 {% if listing %}
+{% if team %}
+<section class="platform-panel custom-panel" id="master-photos">
+  <h2>Фото майстрів</h2>
+  {% for person in team %}
+  <details>
+    <summary><strong translate="no">{{ person.name }}</strong>{% if person.id in portraits %} · <span>Фото додано</span>{% endif %}</summary>
+    {% if listing.published and person.id in portraits %}<p><img src="/maistry/zaklad/{{ business.id }}/master/{{ person.id }}/photo" alt="" width="80" height="80" loading="lazy"></p>{% endif %}
+    <form method="post" action="/workspace/listing/master/{{ person.id }}/photo" enctype="multipart/form-data">
+      <label>JPG або PNG до 4 МБ<input type="file" name="file" accept="image/jpeg,image/png" required></label>
+      <button class="platform-button" type="submit">Завантажити фото</button>
+    </form>
+    {% if person.id in portraits %}<form method="post" action="/workspace/listing/master/{{ person.id }}/photo" data-confirm="Видалити фото?"><button class="text-button danger" name="remove" value="yes">Видалити фото</button></form>{% endif %}
+  </details>
+  {% endfor %}
+</section>
+{% endif %}
 <section class="platform-panel custom-panel" id="photos">
   <h2>Фото робіт</h2>
   <form method="post" action="/workspace/listing/photos" enctype="multipart/form-data">

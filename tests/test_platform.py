@@ -20,8 +20,9 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from database import get_db
 from main import app
-from models import Appointment, Base, Business, CreemPayment, Customer, Master, Service, User
+from models import Appointment, Base, Business, CreemPayment, Customer, Master, MasterService, Service, User
 from models_platform import CreemWorkspaceSubscription, MarketplaceVisit, PhoneChallenge, WorkspaceRecord
+from PIL import Image
 from services import marketplace as calendar, workspace_tools
 from utils.auth import AttemptLimiter
 from utils.security import hash_password
@@ -138,6 +139,23 @@ def test_public_listing_real_slots_sms_book_move_cancel_and_verified_reviews():
             publish = await post(owner, "/workspace/listing", {"city": "Київ", "address": "Хрещатик 1", "description": "Стрижки",
                 "opens": "09:00", "closes": "18:00", "days": list("0123456"), "published": "yes"})
             assert publish.status_code == 303, publish.text
+            portrait = io.BytesIO()
+            Image.new("RGB", (72, 72), "#7250bd").save(portrait, "PNG")
+            photo = {"file": ("profile.png", portrait.getvalue(), "image/png")}
+            portrait_url = "/maistry/zaklad/1/master/1/photo"
+            async with sessions() as db:
+                db.add_all([Master(id=2, name="Андрій", business_id=1), Master(id=3, name="Інший майстер", business_id=2),
+                            Service(id=2, name="Укладка", business_id=1, price=350, duration=30)])
+                await db.flush()
+                db.add_all([MasterService(master_id=1, service_id=1), MasterService(master_id=2, service_id=2)])
+                await db.commit()
+            for path in ("/workspace/listing/photos", "/workspace/listing/master/1/photo"):
+                response = await owner.post(path, files=photo, headers=csrf(owner))
+                assert response.status_code == 303, response.text
+            assert (await owner.post("/workspace/listing/master/3/photo", files=photo, headers=csrf(owner))).status_code == 404
+            assert (await guest.get(portrait_url)).headers["content-type"] == "image/jpeg"
+            assert (await guest.get("/maistry/zaklad/1/master/3")).status_code == 404
+            assert (await guest.get("/maistry/zaklad/2/master/1/photo")).status_code == 404
             home = await guest.get("/")
             assert home.status_code == 200
             assert 'action="/maistry#results"' in home.text
@@ -145,6 +163,15 @@ def test_public_listing_real_slots_sms_book_move_cancel_and_verified_reviews():
             tomorrow = str(calendar.now().date() + timedelta(days=1))
             directory = await guest.get("/maistry", params={"city": "київ", "q": "марко", "day": tomorrow, "max_price": "750"})
             assert directory.status_code == 200 and "North Barber" in directory.text
+            assert 'class="discovery-cover"' in directory.text and 'class="discovery-services"' in directory.text
+            assert "Стрижка" in directory.text and "650" in directory.text and "Забронювати візит" in directory.text
+            individual = await guest.get(f"/maistry/zaklad/1/master/1?day={tomorrow}&service_id=1&master_id=2")
+            assert individual.status_code == 200 and "Марко" in individual.text
+            assert portrait_url in individual.text and "Укладка" not in individual.text
+            assert 'name="master_id"' not in individual.text
+            assert "Доступний час" in individual.text
+            incompatible = await guest.get(f"/maistry/zaklad/1/master/1?day={tomorrow}&service_id=2")
+            assert "Доступний час" not in incompatible.text
             assert (await guest.get("/maistry?max_price=")).status_code == 200
             assert (await guest.post("/maistry/register", data={"phone": "+380673333333"})).status_code == 403
             sms = AsyncMock(return_value=(True, "ok"))
@@ -179,6 +206,10 @@ def test_public_listing_real_slots_sms_book_move_cancel_and_verified_reviews():
             assert (await post(guest, f"/maistry/visits/{identifier}/review", {"rating": "5", "comment": "Чудовий візит"})).status_code == 303
             assert (await post(guest, f"/maistry/visits/{identifier}/review", {"rating": "5"})).status_code == 409
             assert "Чудовий візит" in (await guest.get("/maistry/zaklad/1")).text
+            assert "Чудовий візит" in (await guest.get("/maistry/zaklad/1/master/1")).text
+            assert "Чудовий візит" not in (await guest.get("/maistry/zaklad/1/master/2")).text
+            assert (await post(owner, "/workspace/listing/master/1/photo", {"remove": "yes"})).status_code == 303
+            assert (await guest.get(portrait_url)).status_code == 404
             history = await guest.get("/maistry/account/visits")
             assert 'href="/maistry/zaklad/1#booking"' in history.text
             assert "Записатися знову" in history.text

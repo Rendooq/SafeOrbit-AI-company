@@ -23,10 +23,11 @@
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"SafeOrbit","url":{{ (public_site ~ '/') | tojson }}}</script>
   <link rel="icon" href="/static/v2/brand.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/v2/core.css?v=radical-final">
-  <link rel="stylesheet" href="/static/v2/studio-home.css?v=market-entry">
+  <link rel="stylesheet" href="/static/v2/studio-home.css?v=booking-home">
+  <link rel="stylesheet" href="/static/v2/booking-home.css?v=1">
   <script src="/static/locales/catalog.js?v=complete-locales1" defer></script>
   <script src="/static/locales/platform.js?v=complete-locales1" defer></script>
-  <script src="/static/locales/studio.js?v=market-entry" defer></script>
+  <script src="/static/locales/studio.js?v=booking-home" defer></script>
   <script src="/static/locales/business-tools.js" defer></script>
   <script src="/static/locales/widget.js?v=demo-booking" defer></script>
   <script src="/static/i18n.js?v=complete-locales1" defer></script>
@@ -47,7 +48,7 @@
   <header class="masthead frame">
     <a class="brand-v2" href="/"><img src="/static/v2/brand.svg" alt="">SafeOrbit</a>
     <nav class="top-links" aria-label="Головна навігація">
-      <a href="#product">Огляд CRM</a><a href="#solutions">За сферами</a><a href="/maistry">Знайти майстра</a><a href="#vartist">Тарифи</a>
+      <a href="#business">Для бізнесу</a><a href="#solutions">За сферами</a><a href="/maistry">Знайти майстра</a><a href="#vartist">Тарифи</a>
     </nav>
     <div class="mast-tools">
       {% include "partials/language-select.html" %}
@@ -55,29 +56,69 @@
       <a class="sign-in" href="/login">Увійти</a>
       <a class="action action-ink nav-register" href="/register">Створити акаунт {{ icon('up') }}</a>
       <details class="mobile-menu"><summary aria-label="Меню">{{ icon('menu') }}</summary>
-        <nav aria-label="Меню"><a href="#product">Огляд CRM</a><a href="#solutions">За сферами</a><a href="/maistry">Знайти майстра</a><a href="#vartist">Тарифи</a><a href="#faq">Запитання й відповіді</a><a href="/login">Увійти</a><a href="/register">Створити акаунт</a></nav>
+        <nav aria-label="Меню"><a href="#business">Для бізнесу</a><a href="#solutions">За сферами</a><a href="/maistry">Знайти майстра</a><a href="#vartist">Тарифи</a><a href="#faq">Запитання й відповіді</a><a href="/login">Увійти</a><a href="/register">Створити акаунт</a></nav>
       </details>
     </div>
   </header>
   <main>
-    <div class="frame">
-      <section class="client-entry" aria-labelledby="client-entry-title">
-        <div class="client-entry-heading">
-          <span class="client-entry-icon">{{ icon('calendar') }}</span>
-          <div>
-            <h2 id="client-entry-title">Онлайн-запис для клієнтів</h2>
-            <p>Послуги, майстри та ваші візити.</p>
+    <section class="booking-hero frame" aria-labelledby="booking-title">
+      <div class="booking-hero-panel">
+        <div class="booking-hero-copy">
+          <h1 id="booking-title"><span>Знайдіть майстра.</span> <em>Запишіться онлайн.</em></h1>
+          <p>Послуги поруч, вільні години та запис на зручний час.</p>
+          <a class="booking-hero-account" href="/maistry/account">{{ icon('person') }} <span>Мої візити</span>{{ icon('arrow') }}</a>
+        </div>
+        <form class="booking-search" action="/maistry#results" method="get" role="search" aria-label="Знайти майстра">
+          <label><span>Послуга, майстер або заклад</span><input name="q" type="search" maxlength="100" placeholder="Наприклад, чоловіча стрижка"></label>
+          <label><span>Місто</span><input name="city" type="search" maxlength="100"></label>
+          <label><span>Дата</span><input name="day" type="date" min="{{ marketplace_start }}" max="{{ marketplace_end }}"></label>
+          <button type="submit" class="action action-violet"><span>Шукати</span>{{ icon('arrow') }}</button>
+        </form>
+      </div>
+      <nav class="booking-categories" aria-label="Категорії">
+        <a href="/maistry#results">Усі послуги</a>
+        {% for key, label in marketplace_categories.items() %}
+          <a href="/maistry?category={{ key }}#results">{{ label }}</a>
+        {% endfor %}
+      </nav>
+    </section>
+    <section class="frame home-directory" aria-labelledby="home-directory-title">
+      <header class="home-directory-head">
+        <h2 id="home-directory-title">Заклади в каталозі</h2>
+        <a class="text-action" href="/maistry#results">Дивитися всі заклади {{ icon('arrow') }}</a>
+      </header>
+      {% if marketplace_listings %}
+      <div class="home-directory-grid">
+        {% for place in marketplace_listings %}
+        <article class="home-directory-card">
+          <a href="/maistry/zaklad/{{ place.id }}" class="home-place-cover" aria-label="{{ place.name }}" translate="no">
+            {% if place.photo_id %}
+              <img src="/maistry/photo/{{ place.photo_id }}" alt="" width="420" height="255" loading="lazy" decoding="async">
+            {% else %}
+              <span aria-hidden="true">{{ place.name[:1]|upper }}</span>
+            {% endif %}
+          </a>
+          <div class="home-place-copy">
+            {% if place.review_count %}<p class="home-place-rating"><span aria-hidden="true">★</span> {{ '%.1f'|format(place.rating) }} <small>({{ place.review_count }})</small></p>{% endif %}
+            <h3><a href="/maistry/zaklad/{{ place.id }}" translate="no">{{ place.name }}</a></h3>
+            <p translate="no">{{ place.city }}, {{ place.address }}</p>
+            {% if place.price is not none %}<strong><span>від</span> {{ '%g'|format(place.price) }} грн</strong>{% endif %}
           </div>
-        </div>
-        <div class="client-entry-actions">
-          <a class="action action-violet" href="/maistry"><span>Знайти майстра</span> {{ icon('arrow') }}</a>
-          <a class="action client-account-link" href="/maistry/account"><span>Мої візити</span>{{ icon('person') }}</a>
-        </div>
-      </section>
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="home-directory-empty">
+        <div><h3>Закладів поки не знайдено</h3><p>Тут з’являються заклади, які відкрили онлайн-запис.</p></div>
+        <a class="text-action" href="/login-demo?view=booking">Спробувати демозапис {{ icon('arrow') }}</a>
+      </div>
+      {% endif %}
+    </section>
+    <div class="frame" id="business">
       <section class="hero-v2">
         <div class="intro">
           <p class="category">{{ icon('orbit') }} CRM для сервісного бізнесу</p>
-          <h1>Робочий день <em>у своєму ритмі.</em></h1>
+          <h2>Робочий день <em>у своєму ритмі.</em></h2>
           <p class="standfirst">Хто прийде наступним? Скільки приніс день? Розклад команди, історія візитів і дохід — в одній CRM.</p>
           <div class="intro-actions">
             <a class="action action-violet" href="/login-demo">Спробувати демо {{ icon('arrow') }}</a>

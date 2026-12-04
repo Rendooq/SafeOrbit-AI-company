@@ -1,17 +1,16 @@
 // Marketing copy and fictional names from the studio preview.
 Object.assign(window.SafeOrbitLocaleCatalog ||= {}, {
-  "Онлайн-запис для клієнтів": {
-    en: "Online booking for clients",
-    ru: "Онлайн-запись для клиентов",
-    pl: "Rezerwacja online dla klientów",
-    zh: "客户在线预约",
+  "Знайдіть майстра.": {en: "Find a specialist.", ru: "Найдите мастера.", pl: "Znajdź specjalistę.", zh: "寻找技师。"},
+  "Запишіться онлайн.": {en: "Book online.", ru: "Запишитесь онлайн.", pl: "Umów wizytę online.", zh: "在线预约。"},
+  "Послуги поруч, вільні години та запис на зручний час.": {
+    en: "Find nearby services, see available times, and book when it suits you.",
+    ru: "Услуги рядом, свободные часы и запись на удобное время.",
+    pl: "Sprawdź usługi w okolicy i umów wizytę w dogodnym terminie.",
+    zh: "查找附近服务，查看空闲时段并预约。",
   },
-  "Послуги, майстри та ваші візити.": {
-    en: "Services, specialists and your appointments.",
-    ru: "Услуги, мастера и ваши визиты.",
-    pl: "Usługi, specjaliści i Twoje wizyty.",
-    zh: "服务、技师和您的预约。",
-  },
+  "Заклади в каталозі": {en: "Places in the directory", ru: "Заведения в каталоге", pl: "Salony w katalogu", zh: "目录中的门店"},
+  "Дивитися всі заклади": {en: "See all places", ru: "Посмотреть все заведения", pl: "Zobacz wszystkie salony", zh: "查看全部门店"},
+  "Спробувати демозапис": {en: "Try a demo booking", ru: "Попробовать демозапись", pl: "Wypróbuj rezerwację demo", zh: "体验演示预约"},
   "Від підтвердження до календаря майстра": {
     en: "From booking confirmation to the stylist's calendar",
     ru: "От подтверждения записи до календаря мастера",

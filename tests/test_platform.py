@@ -133,9 +133,15 @@ def test_public_listing_real_slots_sms_book_move_cancel_and_verified_reviews():
             assert (await post(owner, "/login", {"username": "+380671111111", "password": "correct horse battery staple"})).status_code == 303
             form = await owner.get("/workspace/listing")
             assert form.status_code == 200, form.text
+            unpublished_home = await guest.get("/")
+            assert unpublished_home.status_code == 200 and "/maistry/zaklad/1" not in unpublished_home.text
             publish = await post(owner, "/workspace/listing", {"city": "Київ", "address": "Хрещатик 1", "description": "Стрижки",
                 "opens": "09:00", "closes": "18:00", "days": list("0123456"), "published": "yes"})
             assert publish.status_code == 303, publish.text
+            home = await guest.get("/")
+            assert home.status_code == 200
+            assert 'action="/maistry#results"' in home.text
+            assert 'class="home-directory-card"' in home.text and 'href="/maistry/zaklad/1"' in home.text
             tomorrow = str(calendar.now().date() + timedelta(days=1))
             directory = await guest.get("/maistry", params={"city": "київ", "q": "марко", "day": tomorrow, "max_price": "750"})
             assert directory.status_code == 200 and "North Barber" in directory.text

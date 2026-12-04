@@ -1,0 +1,165 @@
+.booking-hero { padding-block-start: clamp(.85rem, 2.2vw, 1.8rem); }
+.booking-hero-panel {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-width: 0;
+  border-radius: clamp(1.05rem, 2.8vw, 2.25rem);
+  padding: clamp(2.25rem, 4.2vw, 3.65rem) clamp(1.1rem, 5vw, 4rem) clamp(1.1rem, 3.1vw, 2.45rem);
+  background: #261b32;
+  color: #fffafc;
+}
+.booking-hero-panel::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background:
+    linear-gradient(90deg, #261b32 0%, #261b32 29%, #261b32e8 41%, #2d203b44 68%, #2d203b12 100%),
+    url("/static/v2/marketplace-salon.webp") right 42% / auto 130% no-repeat;
+}
+.booking-hero-copy { max-width: 40rem; }
+.booking-hero-copy h1 {
+  margin: 0;
+  color: #fffafc;
+  font-size: clamp(2.45rem, 5vw, 4.3rem);
+  line-height: .98;
+  letter-spacing: -.065em;
+  font-weight: 780;
+  text-wrap: balance;
+}
+.booking-hero-copy h1 em {
+  display: block;
+  margin-top: .11em;
+  color: #e8cffa;
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 400;
+  letter-spacing: -.055em;
+}
+.booking-hero-copy p {
+  margin-top: 1.05rem;
+  color: #f0dfef;
+  font-size: clamp(.94rem, 1.65vw, 1.13rem);
+  max-width: 39ch;
+}
+.booking-hero-account {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: .45rem;
+  gap: .55rem;
+  color: #fffafc;
+  font-weight: 760;
+  text-decoration: underline;
+  text-decoration-color: #bba8c9;
+  text-underline-offset: .26em;
+}
+.booking-hero-account:hover { text-decoration-color: currentColor; }
+.booking-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(7.5rem, .78fr) auto;
+  align-items: center;
+  gap: .45rem;
+  max-width: 58rem;
+  margin-top: clamp(.85rem, 2vw, 1.5rem);
+  padding: .5rem;
+  border-radius: .9rem;
+  color: var(--type);
+  background: var(--paper);
+  box-shadow: 0 .4rem 1.5rem #10091b55;
+}
+.booking-search label { display: grid; min-width: 0; gap: .05rem; padding: .3rem .6rem; }
+.booking-search label + label { border-inline-start: 1px solid var(--rule); }
+.booking-search label span { font-size: .79rem; font-weight: 780; }
+.booking-search input {
+  min-width: 0;
+  width: 100%;
+  min-height: 32px;
+  padding: .12rem .05rem;
+  background: transparent;
+  color: var(--type);
+  border: 0;
+  border-radius: .2rem;
+  font-size: 1rem;
+}
+[data-theme="dark"] .booking-search { color-scheme: dark; }
+.booking-search input::placeholder { color: var(--secondary); opacity: 1; }
+.booking-search input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.booking-search .action { min-height: 51px; border: 0; border-radius: .6rem; box-shadow: none; }
+.booking-categories { display: flex; flex-wrap: wrap; gap: .45rem; padding-block-start: .78rem; }
+.booking-categories a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: .38rem .78rem;
+  color: var(--type);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 30px;
+  font-weight: 740;
+}
+.booking-categories :is(a:hover, a:first-child) {
+  color: var(--link);
+  background: var(--tint);
+  border-color: var(--link);
+}
+.home-directory { margin-block: clamp(1.8rem, 4vw, 3.35rem) .6rem; }
+.home-directory-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .35rem 1rem;
+  margin-bottom: .85rem;
+}
+.home-directory-head h2 { font-size: clamp(1.55rem, 3vw, 2.32rem); line-height: 1.12; letter-spacing: -.045em; }
+.home-directory-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: .8rem; }
+.home-directory-card { overflow: hidden; min-width: 0; border: 1px solid var(--rule); border-radius: .88rem; background: var(--paper); }
+.home-place-cover { display: grid; place-items: center; aspect-ratio: 5 / 3; overflow: hidden; color: var(--link); background: var(--tint); }
+.home-place-cover span { font-size: clamp(2.2rem, 5vw, 4rem); font-weight: 800; }
+.home-place-cover img { width: 100%; height: 100%; object-fit: cover; }
+.home-place-copy { padding: .75rem; overflow-wrap: anywhere; }
+.home-place-copy h3 a:hover { color: var(--link); text-decoration: underline; }
+.home-place-copy p, .home-place-copy small { color: var(--secondary); }
+.home-place-copy strong { display: block; margin-top: .45rem; }
+.home-place-rating span { color: var(--link); }
+.home-directory-empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .6rem 1.4rem;
+  padding: clamp(.9rem, 2.35vw, 1.45rem);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: .9rem;
+}
+.home-directory-empty p { color: var(--secondary); }
+#business { scroll-margin-top: 1rem; }
+@media (max-width: 800px) {
+  .booking-hero-panel::before {
+    background:
+      linear-gradient(82deg, #261b32 0%, #261b32ef 26%, #261b32a6 57%, #261b323f 100%),
+      url("/static/v2/marketplace-salon.webp") right top / auto 100% no-repeat;
+  }
+  .booking-hero-copy { max-width: 33rem; }
+  .home-directory-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+}
+@media (max-width: 580px) {
+  .booking-hero-panel { padding-top: 1.65rem; }
+  .booking-hero-panel::before {
+    background:
+      linear-gradient(180deg, #261b3233 0%, #261b329e 55%, #261b32 100%),
+      linear-gradient(90deg, #261b32f0 0%, #261b3252 100%),
+      url("/static/v2/marketplace-salon.webp") 61% top / auto 82% no-repeat;
+  }
+  .booking-hero-copy h1 { font-size: clamp(1.83rem, 8.4vw, 2.85rem); }
+  .booking-hero-copy p { margin-top: .75rem; max-width: 29ch; }
+  .booking-search { grid-template-columns: repeat(2, minmax(0,1fr)); gap: .34rem; padding: .42rem; }
+  .booking-search label:first-child, .booking-search .action { grid-column: 1 / -1; }
+  .booking-search label:first-child { border-bottom: 1px solid var(--rule); }
+  .booking-search label:nth-child(2) { border-inline-start: 0; }
+  .booking-search label { padding: .2rem .36rem; }
+  .booking-search .action { min-height: 44px; margin-top: .2rem; }
+  .booking-categories a { padding-inline: .62rem; font-size: .82rem; }
+}

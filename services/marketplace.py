@@ -2,11 +2,38 @@
 import re
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 
 from config import UA_TZ
 from models import Appointment, Business, Master, MasterService, Service
-from models_platform import MarketplaceListing, MarketplaceVisit
+from models_platform import MarketplaceListing, MarketplacePhoto, MarketplaceReview, MarketplaceVisit
+
+
+CATEGORIES = {
+    "barber": "Барбершоп",
+    "hair": "Перукарня",
+    "nails": "Манікюр і педикюр",
+    "beauty": "Косметологія",
+    "brows": "Брови та вії",
+    "massage": "Масаж",
+    "spa": "SPA",
+}
+
+
+def published_listings():
+    ratings = (select(Appointment.business_id.label("bid"), func.avg(MarketplaceReview.rating).label("rating"),
+                     func.count(MarketplaceReview.rating).label("review_count"))
+        .join(MarketplaceReview, MarketplaceReview.appointment_id == Appointment.id)
+        .where(Appointment.status == "completed").group_by(Appointment.business_id).subquery())
+    minimum = (select(func.min(Service.price)).where(Service.business_id == Business.id, Service.price >= 0,
+                                                       Service.duration > 0, Service.duration <= 720).scalar_subquery())
+    photo_id = select(func.min(MarketplacePhoto.id)).where(MarketplacePhoto.business_id == Business.id).scalar_subquery()
+    return (select(Business.id, Business.name, MarketplaceListing.city, MarketplaceListing.address,
+                       MarketplaceListing.description, minimum.label("price"), ratings.c.rating, ratings.c.review_count,
+                       photo_id.label("photo_id"))
+                 .join(MarketplaceListing, MarketplaceListing.business_id == Business.id)
+                 .outerjoin(ratings, ratings.c.bid == Business.id)
+                 .where(Business.is_active.is_(True), MarketplaceListing.published.is_(True)))
 
 
 def now():

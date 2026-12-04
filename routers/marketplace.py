@@ -20,6 +20,7 @@ from models_platform import (MarketplaceClient, MarketplaceFavorite, Marketplace
 from routers.workspace import redirect, shell, uploaded, workspace_user
 from services.workspace_tools import ToolError
 from services import marketplace as calendar
+from services.marketplace import CATEGORIES
 from services.notifications import send_new_appointment_notifications
 from services import phone_auth
 from services import marketplace_vouchers as vouchers
@@ -38,15 +39,6 @@ LOGIN_LIMIT = AttemptLimiter(limit=12, window=300)
 SIGNUP_LIMIT = AttemptLimiter(limit=8, window=600)
 BOOK_LIMIT = AttemptLimiter(limit=12, window=120)
 STATUSES = {"confirmed": "Підтверджено", "completed": "Відбувся", "cancelled": "Скасовано", "no_show": "Не відбувся"}
-CATEGORIES = {
-    "barber": "Барбершоп",
-    "hair": "Перукарня",
-    "nails": "Манікюр і педикюр",
-    "beauty": "Косметологія",
-    "brows": "Брови та вії",
-    "massage": "Масаж",
-    "spa": "SPA",
-}
 
 
 def ip(request):
@@ -101,22 +93,11 @@ async def directory(request: Request, city: str = "", q: str = "", max_price: st
     selected_day = calendar.date_in_range(day) if day else None
     if day and not selected_day:
         raise HTTPException(422, "Виберіть дату в межах наступних 60 днів.")
-    ratings = (select(Appointment.business_id.label("bid"), func.avg(MarketplaceReview.rating).label("rating"),
-                     func.count(MarketplaceReview.rating).label("review_count"))
-        .join(MarketplaceReview, MarketplaceReview.appointment_id == Appointment.id)
-        .where(Appointment.status == "completed").group_by(Appointment.business_id).subquery())
-    minimum = (select(func.min(Service.price)).where(Service.business_id == Business.id, Service.price >= 0,
-                                                       Service.duration > 0, Service.duration <= 720).scalar_subquery())
-    photo_id = select(func.min(MarketplacePhoto.id)).where(MarketplacePhoto.business_id == Business.id).scalar_subquery()
-    statement = (select(Business.id, Business.name, MarketplaceListing.city, MarketplaceListing.address,
-                       MarketplaceListing.description, minimum.label("price"), ratings.c.rating, ratings.c.review_count,
-                       photo_id.label("photo_id"))
-                 .join(MarketplaceListing, MarketplaceListing.business_id == Business.id)
-                 .outerjoin(ratings, ratings.c.bid == Business.id)
-                 .where(Business.is_active.is_(True), MarketplaceListing.published.is_(True)))
+    statement = calendar.published_listings()
+    columns = statement.selected_columns
     # SQLite's LOWER handles only ASCII. Normalize the short searchable strings in Python.
     if max_price > 0:
-        statement = statement.where(minimum <= max_price)
+        statement = statement.where(columns.price <= max_price)
     if category:
         assigned = exists().where(MarketplaceListingCategory.business_id == Business.id)
         matching = exists().where(MarketplaceListingCategory.business_id == Business.id,
@@ -127,9 +108,9 @@ async def directory(request: Request, city: str = "", q: str = "", max_price: st
     if saved:
         statement = statement.where(Business.id.in_(favorites))
     if sort == "rating":
-        statement = statement.order_by(func.coalesce(ratings.c.rating, 0).desc(), func.coalesce(ratings.c.review_count, 0).desc())
+        statement = statement.order_by(func.coalesce(columns.rating, 0).desc(), func.coalesce(columns.review_count, 0).desc())
     elif sort == "price":
-        statement = statement.order_by(minimum.asc().nulls_last())
+        statement = statement.order_by(columns.price.asc().nulls_last())
     iter_rows = await db.stream(statement.order_by(Business.name, Business.id))
     results, skipped = [], 0
     async for row in iter_rows:

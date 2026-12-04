@@ -66,8 +66,8 @@
 .intro { min-width: 0; }
 .category { display: flex; align-items: center; gap: .6em; color: var(--link); font-weight: 750; font-size: .84rem; }
 .category .glyph { width: 25px; height: 25px; }
-.intro h1 { margin-block: .32em .26em; font-size: clamp(3.3rem,5.45vw,5.3rem); letter-spacing: -.069em; line-height: 1.035; font-weight: 720; text-wrap: balance; }
-.intro h1 em { display: block; font-family: Georgia, "Times New Roman", serif; font-weight: 400; letter-spacing: -.057em; color: var(--purple); }
+.intro :is(h1, h2) { margin-block: .32em .26em; font-size: clamp(3.3rem,5.45vw,5.3rem); letter-spacing: -.069em; line-height: 1.035; font-weight: 720; text-wrap: balance; }
+.intro :is(h1, h2) em { display: block; font-family: Georgia, "Times New Roman", serif; font-weight: 400; letter-spacing: -.057em; color: var(--purple); }
 .standfirst { max-width: 42ch; color: var(--secondary); font-size: clamp(1rem,1.18vw,1.12rem); line-height: 1.65; }
 .intro-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 25px; margin-top: clamp(24px,2.4vw,38px); font-size: .95rem; }
 
@@ -243,7 +243,7 @@
   .buyer-start ol { grid-template-columns: 1fr; }
   .buyer-start li p { max-width: none; }
   .hero-v2 { grid-template-columns: minmax(0,1fr); gap: 28px; padding-block: 35px; }
-  .intro h1 { font-size: clamp(3.25rem,8.8vw,4.65rem); }
+  .intro :is(h1, h2) { font-size: clamp(3.25rem,8.8vw,4.65rem); }
   .workspace-stage { padding: clamp(22px,5vw,36px) clamp(14px,6vw,48px) 33px; }
   .demo-panel { min-height: 177px; }.meter-face { width: 70px; }
   .top-links, .mast-tools .sign-in { display: none; }.mobile-menu { display: block; }
@@ -255,7 +255,7 @@
   .nav-register { display: none; }.mast-tools { gap: 5px; }.masthead { gap: 5px; }
   .studio-home .brand-v2 { font-size: 21px; gap: 6px; }.studio-home .brand-v2 img { width: 26px; height: 26px; }
   .mast-tools .language-select { max-width: 103px; }.view-switch a { padding-block: 8px; }
-  .intro h1 { font-size: clamp(2.45rem,11.2vw,3.5rem); }
+  .intro :is(h1, h2) { font-size: clamp(2.45rem,11.2vw,3.5rem); }
   .workspace-stage { border-radius: 16px 35px 16px 16px; }.workspace-body { padding: 13px; }
   .intro-actions { font-size: .89rem; }.schedule-view { grid-template-columns: minmax(0,1fr) minmax(80px,.47fr); gap: 8px; }
   .agenda a { grid-template-columns: auto 1fr; gap: 6px; padding-right: 0; }.agenda a > .glyph { display: none; }
@@ -293,54 +293,3 @@
 .industry-guide-item h3, .industry-guide-item p { margin: 0; }
 .industry-guide-item p { font-size: .88rem; }
 .industry-guide-item strong { color: var(--link, #5730a9); font-size: .9rem; }
-.client-entry {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: .75rem 1.15rem;
-  margin-top: clamp(.85rem, 2.4vw, 1.75rem);
-  padding: clamp(.85rem, 2vw, 1.35rem);
-  border: 1px solid var(--rule);
-  border-radius: 17px;
-  background: var(--tint);
-}
-.client-entry-heading, .client-entry-actions {
-  display: flex;
-  align-items: center;
-  gap: .65rem;
-  min-width: 0;
-}
-.client-entry-icon {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  aspect-ratio: 1;
-  flex: none;
-  border-radius: 11px;
-  background: var(--paper);
-  color: var(--link);
-}
-.client-entry h2 {
-  margin: 0;
-  color: var(--type);
-  font-size: clamp(1.05rem, 2vw, 1.45rem);
-  letter-spacing: -.03em;
-  line-height: 1.2;
-}
-.client-entry p { margin: .2rem 0 0; color: var(--secondary); font-size: .88rem; }
-.client-entry-actions { flex-wrap: wrap; }
-.client-entry-actions .action {
-  min-height: 44px;
-  padding: .55rem .85rem;
-  gap: .46rem;
-  text-align: center;
-  font-size: .9rem;
-}
-.client-account-link { background: var(--paper); color: var(--link); border: 1px solid var(--rule); }
-.client-account-link:hover { border-color: var(--link); }
-@media (max-width: 580px) {
-  .client-entry-actions { display: grid; width: 100%; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: .45rem; }
-  .client-entry-actions .action { padding-inline: .5rem; }
-  .client-entry-actions .glyph { display: none; }
-}

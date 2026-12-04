@@ -29,7 +29,7 @@ from models import ActivationDocument, Business, CampaignVisit, CreemPayment, Gl
 from models_platform import BusinessIdentity, CreemTermsAcceptance
 from utils.security import hash_password, verify_password
 from services.demo_workspace import DEMO_BOOKING_DAY, DEMO_BOOKING_ID, DEMO_BOOKING_PATH, DEMO_SESSION_KEY, demo_client_key, demo_workspaces
-from services import creem, marketing_funnel, phone_auth, social_auth, workspace_tools
+from services import creem, marketing_funnel, marketplace, phone_auth, social_auth, workspace_tools
 from services.creem_billing import accepted_offer, record_paid_checkout
 from services.workspace_catalog import INDUSTRIES, MODULES, PLAN_NAMES, allowed_modules, industry_plan
 from utils.templates import login_html, render_template
@@ -524,8 +524,15 @@ async def public_home(request: Request = None, db: AsyncSession = Depends(get_db
 
     await marketing_funnel.capture_visit(request, db)
     campaign_attribution(request)
+    listings = []
+    if request is not None:
+        preview = marketplace.published_listings().order_by(Business.name, Business.id).limit(4)
+        listings = (await db.execute(preview)).all()
+    first_day = marketplace.now().date()
     return HTMLResponse(render_template(
         "marketing/home.html", public_site=PUBLIC_SITE, plans=creem.PLAN_PRICES,
+        marketplace_categories=marketplace.CATEGORIES, marketplace_listings=listings,
+        marketplace_start=first_day.isoformat(), marketplace_end=(first_day + timedelta(days=60)).isoformat(),
         industries=[(key, INDUSTRIES[key], [MODULES[m].label for m in INDUSTRIES[key].modules[:3]])
                     for key in ("retail", "construction", "restaurant", "tenders", "furniture", "print", "cars", "family", "other")],
         site_verification=os.getenv("GOOGLE_SITE_VERIFICATION", "").strip(),

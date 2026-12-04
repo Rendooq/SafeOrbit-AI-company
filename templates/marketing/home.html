@@ -23,10 +23,10 @@
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"SafeOrbit","url":{{ (public_site ~ '/') | tojson }}}</script>
   <link rel="icon" href="/static/v2/brand.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/v2/core.css?v=radical-final">
-  <link rel="stylesheet" href="/static/v2/studio-home.css?v=commerce-home">
+  <link rel="stylesheet" href="/static/v2/studio-home.css?v=market-entry">
   <script src="/static/locales/catalog.js?v=complete-locales1" defer></script>
   <script src="/static/locales/platform.js?v=complete-locales1" defer></script>
-  <script src="/static/locales/studio.js?v=commerce-home" defer></script>
+  <script src="/static/locales/studio.js?v=market-entry" defer></script>
   <script src="/static/locales/business-tools.js" defer></script>
   <script src="/static/locales/widget.js?v=demo-booking" defer></script>
   <script src="/static/i18n.js?v=complete-locales1" defer></script>
@@ -61,6 +61,19 @@
   </header>
   <main>
     <div class="frame">
+      <section class="client-entry" aria-labelledby="client-entry-title">
+        <div class="client-entry-heading">
+          <span class="client-entry-icon">{{ icon('calendar') }}</span>
+          <div>
+            <h2 id="client-entry-title">Онлайн-запис для клієнтів</h2>
+            <p>Послуги, майстри та ваші візити.</p>
+          </div>
+        </div>
+        <div class="client-entry-actions">
+          <a class="action action-violet" href="/maistry"><span>Знайти майстра</span> {{ icon('arrow') }}</a>
+          <a class="action client-account-link" href="/maistry/account"><span>Мої візити</span>{{ icon('person') }}</a>
+        </div>
+      </section>
       <section class="hero-v2">
         <div class="intro">
           <p class="category">{{ icon('orbit') }} CRM для сервісного бізнесу</p>
@@ -70,7 +83,6 @@
             <a class="action action-violet" href="/login-demo">Спробувати демо {{ icon('arrow') }}</a>
             <a class="text-action" href="/rozbir-rozkladu">Розібрати розклад {{ icon('up') }}</a>
           </div>
-          <a class="action directory-entry" href="/maistry">Знайти майстра {{ icon('arrow') }}</a>
         </div>
         {% include "marketing/studio-preview.html" %}
       </section>

@@ -1,5 +1,17 @@
 // Marketing copy and fictional names from the studio preview.
 Object.assign(window.SafeOrbitLocaleCatalog ||= {}, {
+  "Онлайн-запис для клієнтів": {
+    en: "Online booking for clients",
+    ru: "Онлайн-запись для клиентов",
+    pl: "Rezerwacja online dla klientów",
+    zh: "客户在线预约",
+  },
+  "Послуги, майстри та ваші візити.": {
+    en: "Services, specialists and your appointments.",
+    ru: "Услуги, мастера и ваши визиты.",
+    pl: "Usługi, specjaliści i Twoje wizyty.",
+    zh: "服务、技师和您的预约。",
+  },
   "Від підтвердження до календаря майстра": {
     en: "From booking confirmation to the stylist's calendar",
     ru: "От подтверждения записи до календаря мастера",

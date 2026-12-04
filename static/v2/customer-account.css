@@ -339,3 +339,18 @@ html[data-theme="dark"] .platform.customer-account {
   }
   .customer-account .mast .language-select { max-width: 5.4rem; }
 }
+
+.customer-account .customer-welcome {
+  gap: 1rem;
+  min-height: 132px;
+  padding: clamp(1.05rem, 3.2vw, 2.4rem);
+  border: 1px solid var(--customer-visit-line);
+  border-radius: 19px;
+  background: radial-gradient(ellipse at 87% 2%, var(--customer-warm) 0%, transparent 64%), var(--platform-tint);
+}
+.customer-account .customer-welcome h1 { font-size: clamp(1.85rem, 4.9vw, 3.7rem); }
+.customer-account .customer-visit-actions > a,
+.customer-account .customer-visit-actions .text-button { min-height: 44px; }
+@media (max-width: 720px) {
+  .customer-account .customer-welcome { min-height: 0; }
+}

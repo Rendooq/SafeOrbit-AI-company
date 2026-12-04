@@ -793,10 +793,13 @@ async def owner_dash(request: Request, user: User = Depends(get_current_user), d
         if not any(master.id == specialist for master in masters):
             raise HTTPException(404)
         agenda_filters.append(Appointment.master_id == specialist)
+    selected_week_start = selected_day - timedelta(days=selected_day.weekday())
+    week_days = [selected_week_start + timedelta(days=offset) for offset in range(7)]
     overview = render_template(
         "app/overview.html", business_name=user.business.name if user.business else "SafeOrbit",
         day=selected_day, previous_day=selected_day - timedelta(days=1),
         next_day=selected_day + timedelta(days=1), today=now.date(), specialist=specialist,
+        week_days=[date for date in week_days if 1 < date.year < 9999],
         roster=sorted(masters, key=lambda member: member.name.casefold()), period=period,
         can_report=user.role in {"owner", "admin", "manager"},
         **await day_overview(db, user.business_id, agenda_filters, selected_day, period),
@@ -809,7 +812,7 @@ async def owner_dash(request: Request, user: User = Depends(get_current_user), d
     # Insert feature styling before the final contrast/theme override.
     theme_link = '<link rel="stylesheet" href="/static/v2/theme.css'
     return rendered.replace(theme_link,
-        '<link rel="stylesheet" href="/static/v2/overview.css?v=agenda2">' + theme_link, 1)
+        '<link rel="stylesheet" href="/static/v2/overview.css?v=agenda3">' + theme_link, 1)
 
 REPORT_ROLES = {"owner", "admin", "manager"}
 REPORT_STATUS = {"completed": "Завершено", "cancelled": "Скасовано",

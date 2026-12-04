@@ -126,3 +126,49 @@ html[data-theme="dark"] :is(.dayboard,.overview-tools) {
   .agenda-visit,.board-btn,.client-index a { transition: background-color .16s,box-shadow .16s; }
 }
 @keyframes board-arrive { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* Keep date switching and day appointments together on all screen sizes. */
+.board-side .board-metrics {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5rem;
+  margin: 0;
+}
+.board-side .board-metric { padding: clamp(.58rem, 1vw, 1rem); }
+.board-side .board-metric > strong { font-size: clamp(1.2rem, 2.1vw, 2rem); }
+.agenda-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: .25rem;
+  margin: 0 clamp(12px, 1.3vw, 22px) 14px;
+}
+.agenda-week a {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-width: 0;
+  min-height: 44px;
+  padding: .1rem;
+  border: 1px solid var(--board-line);
+  border-radius: .58rem;
+  background: var(--board-well);
+  color: var(--board-ink);
+  text-decoration: none;
+  font-size: clamp(.65rem, 1.1vw, .84rem);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.agenda-week a:hover { border-color: var(--board-purple); color: var(--board-purple); }
+.agenda-week a[aria-current="date"] { border-color: var(--board-purple); background: var(--board-lilac); color: var(--board-purple); }
+.agenda-week a:focus-visible { outline: 2px solid var(--board-purple); outline-offset: -2px; }
+.agenda-today {
+  position: absolute;
+  bottom: .17rem;
+  width: .3rem;
+  height: .3rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+@media (max-width: 920px) {
+  .board-side .board-metrics { grid-column: 1 / -1; }
+}

@@ -2,24 +2,47 @@
 {% block title_attributes %} data-translate-part="Онлайн-запис"{% endblock %}
 {% block title %}{{ business.name }} · Онлайн-запис — SafeOrbit{% endblock %}
 {% block links %}<a href="/maistry">Знайти майстра</a><a href="/maistry/account">{{ 'Мої візити' if client else 'Увійти клієнтом' }}</a>{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/v2/shop.css?v=1">{% endblock %}
+{% block surface %}shop-profile{% endblock %}
 {% block content %}
+{% set booking_path = '/maistry/visits/' ~ visit_id ~ '/move' if visit_id else '/maistry/zaklad/' ~ business.id %}
 <section class="page-intro shop-head">
+  <div class="shop-identity">
   <a class="back-link" href="/maistry">← Усі заклади</a>
   <p class="platform-kicker" translate="no">{{ listing.city }}</p><h1 translate="no">{{ business.name }}</h1><p translate="no">{{ listing.address }}</p>
   {% if listing.description %}<p class="preserve" translate="no">{{ listing.description }}</p>{% endif %}
+    <nav class="shop-sections" aria-label="Навігація">
+      <a href="#services">Послуги</a><a href="#team">Майстри</a>
+      {% if photos %}<a href="#portfolio">Роботи майстрів</a>{% endif %}
+      <a href="#reviews">Відгуки</a>
+    </nav>
+    {% if services %}<a class="platform-button shop-quick-book" href="#booking">{{ 'Перенести запис' if visit_id else 'Забронювати візит' }}</a>{% endif %}
+  </div>
+  {% if photos %}<img class="shop-cover" src="/maistry/photo/{{ photos[0].id }}" alt="" width="580" height="330" fetchpriority="high">{% endif %}
 </section>
-<div class="detail-grid">
+<div class="detail-grid shop-detail">
   <div class="records">
-    <section class="platform-panel">
-      <h2>Послуги</h2><ul class="lined-list">{% for item in services %}<li><span><span translate="no">{{ item.name }}</span> <small>{{ item.duration }} хв</small></span><strong>{{ '%g'|format(item.price) }} грн</strong></li>{% else %}<li>Послуги уточнюються</li>{% endfor %}</ul>
+    <section class="platform-panel" id="services">
+      <h2>Послуги</h2>
+      <ul class="shop-services">
+        {% for item in services %}
+        <li>
+          <div><strong translate="no">{{ item.name }}</strong><small>{{ item.duration }} хв</small></div>
+          <div class="shop-service-action">
+            <strong>{{ '%g'|format(item.price) }} грн</strong>
+            <a class="platform-button secondary" href="{{ booking_path }}?service_id={{ item.id }}&amp;day={{ day }}#booking">Обрати</a>
+          </div>
+        </li>
+        {% else %}<li>Послуги уточнюються</li>{% endfor %}
+      </ul>
     </section>
-    <section class="platform-panel">
+    <section class="platform-panel" id="team">
       <h2>Майстри</h2><ul class="lined-list">{% for person in team %}<li><strong translate="no">{{ person.name }}</strong><span translate="no">{{ person.role }}</span></li>{% else %}<li>Немає майстрів для обраної послуги</li>{% endfor %}</ul>
     </section>
-    {% if photos %}<section class="platform-panel"><h2>Роботи майстрів</h2><div class="shop-photos">
+    {% if photos %}<section class="platform-panel" id="portfolio"><h2>Роботи майстрів</h2><div class="shop-photos">
       {% for photo in photos %}<figure><a href="/maistry/photo/{{ photo.id }}"><img src="/maistry/photo/{{ photo.id }}" alt="{{ photo.caption or 'Робота майстра' }}"{% if photo.caption %} translate="no"{% endif %} loading="lazy"></a>{% if photo.caption %}<figcaption translate="no">{{ photo.caption }}</figcaption>{% endif %}</figure>{% endfor %}
     </div></section>{% endif %}
-    <section class="platform-panel reviews">
+    <section class="platform-panel reviews" id="reviews">
       <h2>Відгуки після візиту</h2>
       {% for review, name, specialist in reviews %}
       <article><strong translate="no">{{ name.split()[0] }}</strong><span class="rating">{{ review.rating }} / 5 ★</span>
@@ -28,11 +51,11 @@
       {% else %}<p>Відгуків поки немає.</p>{% endfor %}
     </section>
   </div>
-  <section class="platform-panel booking-panel">
-    <h2>{{ 'Перенести запис' if visit_id else 'Записатися' }}</h2>
-    <form method="get" action="{{ '/maistry/visits/' ~ visit_id ~ '/move' if visit_id else '/maistry/zaklad/' ~ business.id }}">
+  <section class="platform-panel booking-panel" id="booking" aria-labelledby="booking-title">
+    <h2 id="booking-title">{{ 'Перенести запис' if visit_id else 'Забронювати візит' }}</h2>
+    <form method="get" action="{{ booking_path }}#booking">
       <label>Послуга<select name="service_id" required><option value="">Оберіть послугу</option>{% for item in services %}<option value="{{ item.id }}" translate="no" {% if service_id == item.id %}selected{% endif %}>{{ item.name }}</option>{% endfor %}</select></label>
-      <label>Майстер<select name="master_id"><option value="0">Оберіть майстра</option>{% for person in team %}<option value="{{ person.id }}" translate="no" {% if master_id == person.id %}selected{% endif %}>{{ person.name }}</option>{% endfor %}</select></label>
+      <label>Майстер<select name="master_id" required><option value="">Оберіть майстра</option>{% for person in team %}<option value="{{ person.id }}" translate="no" {% if master_id == person.id %}selected{% endif %}>{{ person.name }}</option>{% endfor %}</select></label>
       <label>Дата<input type="date" name="day" value="{{ day }}" min="{{ today }}" max="{{ max_day }}" required></label>
       <button class="platform-button secondary">Показати час</button>
     </form>

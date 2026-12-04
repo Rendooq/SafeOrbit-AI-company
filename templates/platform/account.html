@@ -2,7 +2,7 @@
 {% from "platform/account-icon.html" import icon %}
 {% block title %}{{ sections[section] }} — SafeOrbit{% endblock %}
 {% block meta %}<meta name="robots" content="noindex">{% endblock %}
-{% block styles %}<link rel="stylesheet" href="/static/v2/customer-account.css?v=3">{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/v2/customer-account.css?v=4">{% endblock %}
 {% block surface %}customer-account{% endblock %}
 {% block layout %}customer-frame{% endblock %}
 {% block links %}<a href="/maistry"><span>Каталог</span> {{ icon('arrow') }}</a>{% endblock %}
@@ -53,7 +53,7 @@
       </div>
       {% endif %}
       <div class="customer-stack">
-        {% for appointment, business, specialist, review in rows %}
+        {% for appointment, business, specialist, review, listed in rows %}
           {% set highlight_visit = is_overview and loop.first %}
           {% include "platform/account-visit.html" %}
         {% else %}
@@ -119,7 +119,7 @@
 
     {% if section == 'reviews' %}
     <section class="customer-stack" aria-label="Відгуки">
-      {% for appointment,business,specialist,review in rows %}
+      {% for appointment, business, specialist, review, listed in rows %}
       <article class="platform-panel customer-review">
         <div class="customer-card-heading">
           <span class="customer-spot customer-spot-warm">{{ icon('reviews') }}</span>

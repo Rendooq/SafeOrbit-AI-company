@@ -35,10 +35,12 @@ async def account_screen(request, db, section, *, done="", error="", status=200)
     rows, saved, wallet = [], [], []
     timestamp = calendar.now()
     if section in {"overview", "visits", "reviews"}:
-        query = (select(Appointment, Business.name, Master.name, MarketplaceReview)
+        query = (select(Appointment, Business.name, Master.name, MarketplaceReview, MarketplaceListing.business_id.is_not(None))
             .join(MarketplaceVisit, MarketplaceVisit.appointment_id == Appointment.id)
             .join(Business, Business.id == Appointment.business_id).outerjoin(Master, Master.id == Appointment.master_id)
             .outerjoin(MarketplaceReview, MarketplaceReview.appointment_id == Appointment.id)
+            .outerjoin(MarketplaceListing, (MarketplaceListing.business_id == Business.id)
+                       & MarketplaceListing.published.is_(True) & Business.is_active.is_(True))
             .where(MarketplaceVisit.client_id == client.id))
         if section == "reviews":
             query = query.where(MarketplaceReview.appointment_id.is_not(None)).order_by(MarketplaceReview.created_at.desc()).limit(100)

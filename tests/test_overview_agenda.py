@@ -52,7 +52,10 @@ def test_specialist_agenda_and_legacy_calendar_share_scope():
                         appointment_time=datetime(2026,12,day,12), service_type=service, cost=cost, status="completed"))
                 await db.commit()
                 user.business = await db.get(Business, 1)
-                view = await dashboard.owner_dash(Request({"type":"http","session":{}}), user, db, day=date(2026,12,7))
+                view = await dashboard.owner_dash(Request({"type":"http","session":{}}), user, db, day=date(2026,12,7),
+                                                  specialist=1, period=30)
+                assert 'href="/admin?day=2026-12-07&amp;specialist=1&amp;period=30#day-agenda" aria-current="date"' in view
+                assert 'href="/admin?day=2026-12-13&amp;specialist=1&amp;period=30#day-agenda"' in view
                 assert "Assigned visit" in view and "124.50" in view
                 for hidden in ["Another specialist", "Another workspace", "Colleague only day"]:
                     assert hidden not in view

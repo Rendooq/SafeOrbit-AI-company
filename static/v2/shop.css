@@ -1,0 +1,51 @@
+.shop-profile .shop-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(.9rem, 3vw, 2.4rem);
+  margin: clamp(.8rem, 2.3vw, 1.85rem) 0 1.3rem;
+  padding: clamp(1rem, 3.2vw, 2.4rem);
+  background: var(--platform-tint);
+  border: 1px solid var(--platform-border);
+  border-radius: 20px;
+}
+.shop-profile .shop-head:has(.shop-cover) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, .8fr);
+}
+.shop-head .shop-identity { min-width: 0; }
+.shop-head .platform-kicker { margin-top: 1rem; margin-bottom: 0; }
+.shop-head .shop-cover { display: block; width: 100%; height: auto; aspect-ratio: 16/10; object-fit: cover; border-radius: 13px; }
+.shop-sections { display: flex; flex-wrap: wrap; gap: .3rem .6rem; }
+.shop-sections a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--platform-text);
+  font-size: .89rem;
+  font-weight: 750;
+}
+.shop-profile .shop-quick-book { margin-top: .35rem; }
+.shop-profile .shop-detail { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 1.25rem; }
+.shop-profile .shop-detail .platform-panel { scroll-margin-top: 1rem; }
+.shop-profile .booking-panel { position: sticky; top: 1rem; border-top: 4px solid var(--platform-accent); }
+.shop-profile .booking-panel form > .platform-button, .shop-profile .booking-panel > .platform-button { width: 100%; }
+.shop-services { margin: 0; padding: 0; list-style: none; }
+.shop-services li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .65rem;
+  padding-block: .8rem;
+  border-block-end: 1px solid var(--platform-border);
+}
+.shop-services li > div { min-width: 0; overflow-wrap: anywhere; }
+.shop-services li:last-child { padding-bottom: 0; border-block-end: 0; }
+.shop-services small { display: block; color: var(--platform-dim); }
+.shop-service-action { display: flex; align-items: center; justify-content: end; gap: .55rem; flex-wrap: wrap; text-align: end; }
+.shop-profile .shop-service-action .platform-button { padding-inline: .75rem; font-size: .89rem; }
+.shop-profile .booking-panel .slot-preview { margin-bottom: .85rem; }
+@media (max-width: 700px) {
+  .shop-profile .shop-head:has(.shop-cover), .shop-profile .shop-detail { grid-template-columns: minmax(0, 1fr); }
+  .shop-head .shop-cover { max-height: 230px; }
+  .shop-profile .booking-panel { position: static; grid-row: auto; }
+}

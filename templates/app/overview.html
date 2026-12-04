@@ -13,28 +13,23 @@
     </div>
   </header>
 
-  <div class="board-metrics">
-    {% for label, value, unit, note, glyph in [
-      ('Записів на день',active_count,'','Без скасованих записів','fa-calendar-day'),
-      ('Клієнтів на день',customer_count,'','Унікальні клієнти','fa-user-group'),
-      ('Дохід за день',daily_revenue,'₴','За завершеними записами','fa-coins'),
-      ('Завершено',completed_percent,'%','Частка від записів на день','fa-circle-check')
-    ] %}
-    <div class="board-metric"><div><i class="fa-solid {{ glyph }}" aria-hidden="true"></i><span>{{ label }}</span></div>
-      <strong>{{ value }}{% if unit %}<small>{{ unit }}</small>{% endif %}</strong><p>{{ note }}</p>
-    </div>
-    {% endfor %}
-  </div>
-
   <div class="board-panels">
     <section class="board-panel board-agenda" id="day-agenda" aria-labelledby="agenda-title">
       <header class="board-panel-head"><h2 id="agenda-title">Розклад команди</h2>
         <div class="date-nav">
-          <a href="{{ board_url(previous_day,period,'day-agenda') }}" aria-label="Попередній день"><i class="fas fa-chevron-left" aria-hidden="true"></i></a>
+          {% if previous_day.year > 1 %}<a href="{{ board_url(previous_day,period,'day-agenda') }}" aria-label="Попередній день"><i class="fas fa-chevron-left" aria-hidden="true"></i></a>{% endif %}
           <a href="{{ board_url(today,period,'day-agenda') }}">Сьогодні</a>
-          <a href="{{ board_url(next_day,period,'day-agenda') }}" aria-label="Наступний день"><i class="fas fa-chevron-right" aria-hidden="true"></i></a>
+          {% if next_day.year < 9999 %}<a href="{{ board_url(next_day,period,'day-agenda') }}" aria-label="Наступний день"><i class="fas fa-chevron-right" aria-hidden="true"></i></a>{% endif %}
         </div>
       </header>
+      <nav class="agenda-week" aria-label="Дата розкладу">
+        {% for date in week_days %}
+        <a href="{{ board_url(date,period,'day-agenda') }}"{% if date == day %} aria-current="date"{% endif %}>
+          <time datetime="{{ date.isoformat() }}">{{ date.strftime('%d.%m') }}</time>
+          {% if date == today %}<span class="agenda-today" aria-hidden="true"></span>{% endif %}
+        </a>
+        {% endfor %}
+      </nav>
       <form class="agenda-filter" method="get" action="/admin#day-agenda">
         <label><span>Дата розкладу</span><input type="date" required name="day" value="{{ day.isoformat() }}" min="0002-01-01" max="9998-12-31"></label>
         <label><span>Спеціаліст</span><select name="specialist">
@@ -73,6 +68,19 @@
     </section>
 
     <div class="board-side">
+      <div class="board-metrics">
+        {% for label, value, unit, note, glyph in [
+          ('Записів на день',active_count,'','Без скасованих записів','fa-calendar-day'),
+          ('Клієнтів на день',customer_count,'','Унікальні клієнти','fa-user-group'),
+          ('Дохід за день',daily_revenue,'₴','За завершеними записами','fa-coins'),
+          ('Завершено',completed_percent,'%','Частка від записів на день','fa-circle-check')
+        ] %}
+        <div class="board-metric"><div><i class="fa-solid {{ glyph }}" aria-hidden="true"></i><span>{{ label }}</span></div>
+          <strong>{{ value }}{% if unit %}<small>{{ unit }}</small>{% endif %}</strong><p>{{ note }}</p>
+        </div>
+        {% endfor %}
+      </div>
+
       <section class="board-panel board-income" id="income" aria-labelledby="income-title">
         <header class="board-panel-head"><h2 id="income-title">Ритм вашого бізнесу</h2>
           <div class="range-tabs">

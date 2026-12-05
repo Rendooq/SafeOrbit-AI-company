@@ -21,12 +21,12 @@
   <script src="/static/saas/legacy.js?v=20261121-4"></script>
   <script src="/static/saas/workspace.js?v=account1" defer></script>
   <script src="/static/locales/catalog.js?v=complete-locales1" defer></script>
-  <script src="/static/locales/account.js?v=workspace-sections" defer></script>
+  <script src="/static/locales/account.js?v=operations" defer></script>
   {% if is_demo %}<script src="/static/locales/widget.js?v=demo-booking" defer></script>{% endif %}
   <script src="/static/i18n.js?v=complete-locales1" defer></script>
   <link rel="stylesheet" href="/static/v2/account-shell.css?v=sections">
   {% if uses_calendar_styles %}<link rel="stylesheet" href="/static/v2/overview.css?v=sections">{% endif %}
-  {% if workday_sections %}<link rel="stylesheet" href="/static/v2/booking-workspace.css?v=sections">{% endif %}
+  {% if workday_sections %}<link rel="stylesheet" href="/static/v2/booking-workspace.css?v=operations">{% endif %}
   <link rel="stylesheet" href="/static/v2/theme.css?v=visual-2">
   <script src="/static/v2/theme.js?v=sale-locales2" defer></script>
 </head>
@@ -55,7 +55,7 @@
     </header>
     <main id="workspace-content" class="workspace-content" tabindex="-1">
       {% if workday_sections %}
-      <nav class="workday-nav{% if is_admin_section %} workday-admin-nav{% endif %}" aria-label="Робочі розділи" style="--section-count:{{ workday_sections|length }}">
+      <nav class="workday-nav{% if is_admin_section %} workday-admin-nav{% elif is_operations_section %} workday-operations-nav{% endif %}" aria-label="Робочі розділи" style="--section-count:{{ workday_sections|length }}">
         {% for href,key,glyph,label in workday_sections %}
         <a href="{{ href }}"{% if active == key %} aria-current="page"{% endif %}><i class="fas {{ glyph }}" aria-hidden="true"></i><span>{{ label }}</span></a>
         {% endfor %}

@@ -18,39 +18,6 @@ from services.integrations import push_to_beauty_pro, push_to_cleverbox, push_to
 
 logger = logging.getLogger(__name__)
 
-async def get_altegio_free_slots(integration: Integration, service_name: str, master_id: Optional[int], desired_datetime: datetime) -> List[datetime]:
-
-    if not integration.token or not integration.ext_id:
-        logger.warning(f"Altegio token or company ID missing for integration {integration.id}")
-        return []
-    
-    try:
-        date_str = desired_datetime.strftime('%Y-%m-%d')
-        staff_id = master_id if master_id else 0 
-        
-        async with httpx.AsyncClient() as client:
-            headers = {
-                "Authorization": f"Bearer {integration.token}",
-                "Accept": "application/vnd.yclients.v2+json",
-                "Content-Type": "application/json"
-            }
-            url = f"https://api.alteg.io/api/v1/book_times/{integration.ext_id}/{staff_id}/{date_str}"
-            
-            resp = await client.get(url, headers=headers, timeout=10.0)
-            if resp.status_code == 200:
-                data = resp.json()
-                slots = []
-                for time_slot in data.get('data', []):
-                    time_str = time_slot.get('time')
-                    if time_str:
-                        slot_dt = datetime.strptime(f"{date_str} {time_str}", "%Y-%m-%d %H:%M")
-                        if slot_dt > datetime.now(UA_TZ).replace(tzinfo=None):
-                            slots.append(slot_dt)
-                return slots
-    except Exception as e:
-        logger.error(f"Altegio request failed: {e}")
-    return []
-
 async def get_beauty_pro_free_slots(integration: Integration, service_name: str, master_id: Optional[int], desired_datetime: datetime) -> List[datetime]:
     """
     Fetches actual free slots from Beauty Pro API.
@@ -183,7 +150,6 @@ async def process_ai_request(business_id: int, question: str, db: AsyncSession, 
     model = biz.ai_model or "llama-3.3-70b-versatile"
     temp = biz.ai_temperature if biz.ai_temperature is not None else 0.5
     tokens = biz.ai_max_tokens or 1024
-    integration_systems = biz.integration_system.split(',') if biz.integration_system else []
     
     history_stmt = select(ChatLog).where(
         and_(ChatLog.business_id == business_id, ChatLog.user_identifier == user_id)
@@ -366,35 +332,6 @@ async def process_ai_request(business_id: int, question: str, db: AsyncSession, 
                             if result.get("status") == "success":
                                 sync_msg = f"\n\n({result.get('msg')})"
 
-                    if "altegio" in active_ints and biz.altegio_token:
-                        if biz.altegio_company_id:
-                            try:
-                                async with httpx.AsyncClient() as client:
-                                    headers = {
-                                        "Authorization": f"Bearer {biz.altegio_token}",
-                                        "Accept": "application/vnd.yclients.v2+json",
-                                        "Content-Type": "application/json"
-                                    }
-                                    url = f"https://api.alteg.io/api/v1/book_record/{biz.altegio_company_id}"
-                                    payload = {
-                                        "phone": phone,
-                                        "fullname": name,
-                                        "appointments": [{
-                                            "id": 1,
-                                            "services": [int(biz.altegio_service_id)] if biz.altegio_service_id and biz.altegio_service_id.isdigit() else [],
-                                            "staff_id": int(biz.altegio_master_id) if biz.altegio_master_id and biz.altegio_master_id.isdigit() else 0,
-                                            "datetime": dt.isoformat()
-                                        }]
-                                    }
-                                    resp = await client.post(url, json=payload, headers=headers, timeout=10.0)
-                                    if resp.status_code in (200, 201):
-                                        db.add(ActionLog(business_id=business_id, user_id=None, action="Синхронізація CRM (Altegio)", details="Успішно створено запис"))
-                                        sync_msg += "\n\n(Синхронізовано з Altegio)"
-                                    else:
-                                        db.add(ActionLog(business_id=business_id, user_id=None, action="Синхронізація CRM (Altegio)", details=f"Помилка: {resp.text[:100]}"))
-                            except Exception as e:
-                                logger.error(f"Altegio Push Error: {e}")
-                    
                     await db.commit()
 
                     return f"✅ Запис створено!\n{data['date']} {data['time']}\n{name}\n{data.get('service')}\nСума: {data.get('cost')} грн{sync_msg}", None
@@ -421,22 +358,18 @@ async def process_ai_request(business_id: int, question: str, db: AsyncSession, 
                     else:
                         desired_datetime = datetime.now(UA_TZ).replace(tzinfo=None) # Start search from now
 
-                    all_available_slots = []
-                active_integrations = (await db.execute(select(Integration).where(and_(Integration.business_id == business_id, Integration.is_active == True)))).scalars().all()
-                for integ in active_integrations:
-                    if integ.provider == "altegio":
-                        # Pass the integration object directly
-                        altegio_slots = await get_altegio_free_slots(integ, service_name, None, desired_datetime)
-                        all_available_slots.extend(altegio_slots)
-                    if integ.provider == "beauty_pro":
-                        # Pass the integration object directly
-                        beauty_pro_slots = await get_beauty_pro_free_slots(integ, service_name, None, desired_datetime)
-                        all_available_slots.extend(beauty_pro_slots)
-
-                    all_available_slots = sorted(list(set(all_available_slots))) # Remove duplicates and sort
+                    beauty_pro_connections = (await db.scalars(select(Integration).where(
+                        Integration.business_id == business_id,
+                        Integration.is_active.is_(True),
+                        Integration.provider == "beauty_pro",
+                    ))).all()
+                    all_available_slots = set()
+                    for integration in beauty_pro_connections:
+                        slots = await get_beauty_pro_free_slots(integration, service_name, None, desired_datetime)
+                        all_available_slots.update(slots)
 
                     if all_available_slots:
-                        response_slots = [s.strftime('%d.%m %H:%M') for s in all_available_slots[:5]] # Suggest up to 5 slots
+                        response_slots = [s.strftime('%d.%m %H:%M') for s in sorted(all_available_slots)[:5]] # Suggest up to 5 slots
                         return f"Знайшов такі вільні слоти для '{service_name}': {', '.join(response_slots)}. Який час вам підходить?", None
                     else:
                         return f"На жаль, не вдалося знайти вільні слоти для '{service_name}' на бажаний час. Можливо, спробуємо інший день або послугу?", None

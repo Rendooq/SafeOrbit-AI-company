@@ -8,6 +8,7 @@ from datetime import datetime
 from database import get_db
 from models import Business, User, Integration
 from dependencies import get_current_user
+from services.integrations import RETIRED_PROVIDERS
 
 router = APIRouter(prefix="/api/v1", tags=["Schools & Branches"])
 
@@ -143,6 +144,8 @@ async def add_branch_integration(
     Додати ізольовану інтеграцію (наприклад, Telegram токен) суворо до конкретної філії.
     """
     await verify_branch_access(branch_id, user, db)
+    if payload.provider.strip().lower() in RETIRED_PROVIDERS:
+        raise HTTPException(400, "Ця інтеграція більше не підтримується.")
     
     integration = Integration(
         business_id=branch_id, # branch_id це по суті business_id філії

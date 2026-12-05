@@ -1,4 +1,9 @@
 Object.assign(window.SafeOrbitLocaleCatalog ||= {}, {
+  "Останні події": {"en":"Recent events","ru":"Недавние события","pl":"Ostatnie zdarzenia","zh":"近期事件"},
+  "Пошук за дією або деталями": {"en":"Search by action or details","ru":"Поиск по действию или деталям","pl":"Szukaj według działania lub szczegółów","zh":"按操作或详情搜索"},
+  "За цим запитом подій не знайдено.": {"en":"No matching events.","ru":"События по этому запросу не найдены.","pl":"Brak pasujących zdarzeń.","zh":"没有匹配的事件。"},
+  "Без кольору й розміру": {"en":"No color or size","ru":"Без цвета и размера","pl":"Bez koloru i rozmiaru","zh":"无颜色或尺码"},
+  "Ця інтеграція більше не підтримується.": {"en":"This integration is no longer supported.","ru":"Эта интеграция больше не поддерживается.","pl":"Ta integracja nie jest już obsługiwana.","zh":"此集成已停止支持。"},
   "Чати": {"en":"Chats","ru":"Чаты","pl":"Czaty","zh":"聊天"},
   "Розділи налаштувань": {"en":"Settings sections","ru":"Разделы настроек","pl":"Sekcje ustawień","zh":"设置栏目"},
   "Період звіту": {"en":"Reporting period","ru":"Период отчёта","pl":"Okres raportu","zh":"报告周期"},

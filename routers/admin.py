@@ -9,6 +9,7 @@ import math
 import os
 import re
 from datetime import datetime, timedelta, timezone
+from itertools import groupby
 from typing import List, Optional
 import urllib.parse, secrets
 
@@ -35,6 +36,7 @@ from utils.security import hash_password, generate_api_key
 from utils.schedule import personal_schedule
 from utils.templates import render_template
 from services import marketplace as booking_calendar
+from services.integrations import RETIRED_PROVIDERS
 
 router = APIRouter(prefix="/admin", tags=["Admin"])
 
@@ -951,35 +953,23 @@ async def finance_page(error: str = "", user: User = Depends(get_current_user), 
     }.get(error)
     message = {"added": "Товар додано.", "deleted": "Товар видалено."}.get(msg)
     content = render_template("app/inventory.html", inventory=inventory, error=error_message, message=message,
+                              business_name=user.business.name,
                               is_demo=getattr(user, "is_demo_workspace", False))
     return get_layout(content, user, "fin")
 
 
 @router.get("/logs", response_class=HTMLResponse)
-async def logs_page(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    if not user or user.role not in ["owner", "admin"]: return RedirectResponse("/", status_code=303)
-    logs = (await db.execute(select(ActionLog).where(ActionLog.business_id == user.business_id).order_by(desc(ActionLog.created_at)).limit(100))).scalars().all()
-    
-    rows = ""
-    for l in logs:
-        rows += f"""
-        <tr>
-            <td class="text-muted small">{l.created_at.strftime('%d.%m.%Y %H:%M')}</td>
-            <td><span class="badge bg-info bg-opacity-10 text-info">{html.escape(l.action)}</span></td>
-            <td><span class="text-white-50">{html.escape(l.details)}</span></td>
-        </tr>"""
-        
-    content = f"""
-    <div class="glass-card p-4">
-        <h5 class="fw-800 text-white mb-4"><i class="fas fa-clock-rotate-left text-warning me-2"></i>Журнал подій</h5>
-        <div class="table-responsive w-full overflow-x-auto whitespace-nowrap block">
-            <table class="glass-table">
-                <thead><tr><th>Дата та час</th><th>Дія</th><th>Деталі</th></tr></thead>
-                <tbody>{rows if rows else '<tr><td colspan="3" class="text-center py-5 text-muted">Подій ще немає</td></tr>'}</tbody>
-            </table>
-        </div>
-    </div>
-    """
+async def logs_page(q: str = Query("", max_length=100), user: User = Depends(get_current_user),
+                    db: AsyncSession = Depends(get_db)):
+    if not user or user.role not in {"owner", "admin"}:
+        return RedirectResponse("/", status_code=303)
+    logs = (await db.scalars(select(ActionLog).where(ActionLog.business_id == user.business_id)
+                            .order_by(ActionLog.created_at.desc(), ActionLog.id.desc()).limit(100))).all()
+    query = q.strip().casefold()
+    if query:
+        logs = [entry for entry in logs if query in entry.action.casefold() or query in (entry.details or "").casefold()]
+    days = [(day, list(events)) for day, events in groupby(logs, key=lambda entry: entry.created_at.date())]
+    content = render_template("app/logs.html", days=days, q=q, business_name=user.business.name)
     return get_layout(content, user, "logs")
 
 @router.post("/add-product")
@@ -1191,7 +1181,10 @@ async def bot_integration_page(user: User = Depends(get_current_user), db: Async
         branches_data = [{"id": b.id, "name": b.name} for b in branches]
     
     all_biz_ids = [user.business_id] + [b["id"] for b in branches_data]
-    ints = (await db.execute(select(Integration).where(Integration.business_id.in_(all_biz_ids)).order_by(desc(Integration.id)))).scalars().all()
+    ints = (await db.scalars(select(Integration).where(
+        Integration.business_id.in_(all_biz_ids),
+        func.lower(func.trim(Integration.provider)).not_in(RETIRED_PROVIDERS),
+    ).order_by(Integration.id.desc()))).all()
     
     my_ints = []
     for i in ints:
@@ -1220,7 +1213,7 @@ async def bot_integration_page(user: User = Depends(get_current_user), db: Async
                 <h4 class="fw-800 text-white mb-2"><i class="fas fa-plug text-primary me-2"></i>Каталог Інтеграцій</h4>
                 <p class="text-muted m-0">Підключіть улюблені сервіси для автоматизації бізнесу</p>
             </div>
-            <div class="search-box position-relative" style="width: 300px;">
+            <div class="search-box position-relative" style="width: min(100%, 300px);">
                 <i class="fas fa-search"></i>
                 <input type="text" id="intSearch" class="glass-input ps-5" placeholder="Пошук сервісів..." onkeyup="filterIntegrations()">
             </div>
@@ -1253,7 +1246,6 @@ async def bot_integration_page(user: User = Depends(get_current_user), db: Async
 
 
     const catalog = [
-        {id: 'altegio', name: 'Altegio (Yclients)', cat: 'crm', icon: 'fa-calendar-check', color: '#ff5722'},
         {id: 'beauty_pro', name: 'BeautyPro', cat: 'crm', icon: 'fa-spa', color: '#e91e63'},
         {id: 'cleverbox', name: 'Cleverbox', cat: 'crm', icon: 'fa-box', color: '#9c27b0'},
         {id: 'easyweek', name: 'EasyWeek', cat: 'crm', icon: 'fa-calendar-week', color: '#2196f3'},
@@ -1492,6 +1484,8 @@ async def save_integration(
     db: AsyncSession = Depends(get_db)
 ):
     if not user or user.role not in ["owner", "admin", "manager"]: return RedirectResponse("/", status_code=303)
+    if provider.strip().lower() in RETIRED_PROVIDERS:
+        raise HTTPException(400, "Ця інтеграція більше не підтримується.")
     
     if ext_id and ext_id.lower().startswith(("http://", "https://")):
         try:
@@ -1522,6 +1516,10 @@ async def save_integration(
                 
         if not is_allowed:
             return RedirectResponse("/admin/bot-integration", status_code=303)
+
+        provider = integration.provider
+        if provider.strip().lower() in RETIRED_PROVIDERS:
+            raise HTTPException(400, "Ця інтеграція більше не підтримується.")
             
         integration.name = name
         integration.is_active = is_active
@@ -1544,15 +1542,16 @@ async def save_integration(
     
     biz_to_update = await db.get(Business, biz_id_to_use)
     if biz_to_update:
-        active_ints = (await db.execute(select(Integration).where(and_(Integration.business_id == biz_id_to_use, Integration.is_active == True)))).scalars().all()
+        active_ints = (await db.scalars(select(Integration).where(
+            Integration.business_id == biz_id_to_use, Integration.is_active.is_(True),
+            func.lower(func.trim(Integration.provider)).not_in(RETIRED_PROVIDERS),
+        ))).all()
         biz_to_update.integration_system = ",".join(set([i.provider for i in active_ints]))
         
         ptg = next((i for i in active_ints if i.provider == 'telegram'), None)
         biz_to_update.telegram_token = ptg.token if ptg else None
         biz_to_update.telegram_enabled = bool(ptg)
         
-        pa = next((i for i in active_ints if i.provider == 'altegio'), None)
-        if pa: biz_to_update.altegio_token = pa.token; biz_to_update.altegio_company_id = pa.ext_id
         pb = next((i for i in active_ints if i.provider == 'beauty_pro'), None)
         if pb: biz_to_update.beauty_pro_token = pb.token; biz_to_update.beauty_pro_location_id = pb.ext_id
         psms = next((i for i in active_ints if i.provider == 'turbosms'), None)
@@ -1603,7 +1602,10 @@ async def delete_integration(id: int = Form(...), user: User = Depends(get_curre
             await db.delete(integration)
             
             biz_to_update = await db.get(Business, biz_id)
-            active_ints = (await db.execute(select(Integration).where(and_(Integration.business_id == biz_id, Integration.is_active == True)))).scalars().all()
+            active_ints = (await db.scalars(select(Integration).where(
+                Integration.business_id == biz_id, Integration.is_active.is_(True),
+                func.lower(func.trim(Integration.provider)).not_in(RETIRED_PROVIDERS),
+            ))).all()
             biz_to_update.integration_system = ",".join(set([i.provider for i in active_ints]))
             await db.commit()
             await log_action(db, biz_id, user.id, "Видалено інтеграцію", f"Інтеграцію '{integration.name}' видалено.")

@@ -155,4 +155,7 @@
   .workday-admin-nav:has(> a:nth-child(4)) {
     grid-template-columns: minmax(0, 1fr) minmax(0, .8fr) minmax(0, 1.4fr) minmax(0, .8fr);
   }
+  .workday-operations-nav:has(> a:nth-child(4)) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, .8fr) minmax(0, .8fr) minmax(0, 1.4fr);
+  }
 }

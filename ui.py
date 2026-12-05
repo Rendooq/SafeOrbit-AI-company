@@ -31,7 +31,8 @@ def get_layout(content: str, user: User, active: str, scripts: str = ""):
             menu_items.append(("/admin/reports", "reports", "fa-chart-line", "Звіти"))
             menu_items.append(("/admin/generator", "gen", "fa-wand-magic-sparkles", "AI Сервіс"))
             menu_items.append(("/admin/finance", "fin", "fa-boxes-stacked", "Склад"))
-            menu_items.append(("/admin/logs", "logs", "fa-clock-rotate-left", "Журнал подій"))
+            if is_owner or is_admin:
+                menu_items.append(("/admin/logs", "logs", "fa-clock-rotate-left", "Журнал подій"))
         menu_items.append(("/admin/settings", "set", "fa-gear", "Налаштування"))
         menu_items.append(("/admin/chats", "chats", "fa-comments", "Чати"))
         
@@ -64,7 +65,7 @@ def get_layout(content: str, user: User, active: str, scripts: str = ""):
         menu_html += '<a href="/admin/settings?tab=api" class="nav-link"><i class="fas fa-code" aria-hidden="true"></i><span>API та інтеграції</span></a>'
     title_map = {
         "dash": "Календар", "agenda": "Записи", "reports": "Звіти", "super": "Панель адміністратора", "set": "Налаштування",
-        "fin": "Фінанси та склад", "cust": l["clients"], "kli": "Клієнти" if biz_type == "barbershop" else l["clients"],
+        "fin": "Склад", "logs": "Журнал подій", "cust": l["clients"], "kli": "Клієнти" if biz_type == "barbershop" else l["clients"],
         "api": "API та інтеграції", "crm": "Клієнти та CRM", "anal": "Аналітика",
         "masters": l["masters"], "services": "Послуги", "users": "Команда", "chats": "Чати",
     }
@@ -77,17 +78,22 @@ def get_layout(content: str, user: User, active: str, scripts: str = ""):
     menu_html = re.sub(r'class="nav-link\s*"', 'class="nav-item"', menu_html)
     appointment_sections = {"dash", "agenda", "kli", "services"}
     admin_sections = {"reports", "chats", "set"}
+    operations_sections = {"fin", "logs"}
+    secondary_sections = admin_sections | operations_sections
     section_keys = set()
     if active in appointment_sections:
         section_keys = appointment_sections
     elif active in admin_sections:
         section_keys = admin_sections | {"dash"}
+    elif active in operations_sections:
+        section_keys = operations_sections | {"dash", "reports"}
     return render_template(
         "app/shell.html", content=content, scripts=scripts, menu_html=menu_html,
         title=title, active=active, is_demo=is_demo, business_name=business_name, username=username,
         workday_sections=[item for item in menu_items if item[1] in section_keys],
-        uses_calendar_styles=active in {"dash", "agenda"} | admin_sections,
+        uses_calendar_styles=active in {"dash", "agenda"} | secondary_sections,
         is_admin_section=active in admin_sections,
+        is_operations_section=active in operations_sections,
         username_initial=username[:1].upper(), initials=business_name[:2].upper(),
         role_label={"superadmin": "Адміністратор платформи", "owner": "Власник бізнесу",
                     "admin": "Адміністратор", "manager": "Менеджер", "master": "Спеціаліст"}.get(user.role, "Команда"),

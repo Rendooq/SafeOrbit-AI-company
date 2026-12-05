@@ -5,6 +5,7 @@ from utils.network import validate_public_url
 from datetime import datetime
 
 logger = logging.getLogger(__name__)
+RETIRED_PROVIDERS = frozenset({"altegio", "yclients", "yclients.ru", "y-clients", "y_clients", "alteg.io"})
 
 async def push_to_beauty_pro(data: dict, token: str, location_id: str, api_url: str = None):
     url = api_url or "https://api.beautypro.com/v1/appointments"

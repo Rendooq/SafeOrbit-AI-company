@@ -182,7 +182,9 @@ def test_public_listing_real_slots_sms_book_move_cancel_and_verified_reviews():
             signed_in = await post(guest, "/maistry/verify", {"code": code, "name": "Тарас", "password": "customer password"})
             assert signed_in.status_code == 303, signed_in.text
             shop = await guest.get(f"/maistry/zaklad/1?day={tomorrow}&service_id=1&master_id=1")
-            assert f'href="/maistry/zaklad/1?service_id=1&amp;day={tomorrow}#booking"' in shop.text
+            assert 'class="visit-flow"' in shop.text and 'action="/maistry/zaklad/1/book"' in shop.text
+            assert f'href="/maistry/zaklad/1?service_id=1&amp;day={tomorrow}#booking"' in (
+                await guest.get(f"/maistry/zaklad/1?day={tomorrow}")).text
             assert shop.status_code == 200 and 'value="10:00"' in shop.text
             basic = {"day": tomorrow, "service_id": 1, "master_id": 1, "hour": "10:00"}
             with patch("routers.marketplace.send_new_appointment_notifications", AsyncMock()):
@@ -211,7 +213,7 @@ def test_public_listing_real_slots_sms_book_move_cancel_and_verified_reviews():
             assert (await post(owner, "/workspace/listing/master/1/photo", {"remove": "yes"})).status_code == 303
             assert (await guest.get(portrait_url)).status_code == 404
             history = await guest.get("/maistry/account/visits")
-            assert 'href="/maistry/zaklad/1#booking"' in history.text
+            assert 'href="/maistry/zaklad/1?book=1#booking"' in history.text
             assert "Записатися знову" in history.text
             assert (await post(owner, f"/maistry/visits/{identifier}/cancel", {})).status_code == 401
             assert "Стрижка" in (await guest.get("/maistry/account")).text

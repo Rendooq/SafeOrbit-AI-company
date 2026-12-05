@@ -1,0 +1,32 @@
+{% from "platform/booking-controls.html" import date_rail, slots_rail, summary %}
+<section class="visit-flow" id="booking" data-booking-flow data-mode="market" aria-labelledby="booking-title">
+  <header class="visit-heading">
+    {% if photo_url %}<img class="visit-portrait" src="{{ photo_url }}" width="46" height="46" alt="">{% endif %}
+    <div><p translate="no">{{ profile.name if profile else business.name }}</p><h1 id="booking-title">{{ 'Перенести запис' if visit_id else 'Онлайн-запис' }}</h1></div>
+    <a class="visit-close" href="{{ '/maistry/account/visits' if visit_id else booking_path ~ '#services' }}" aria-label="Закрити">×</a>
+  </header>
+  {% if services %}
+  <form class="visit-controls" method="get" action="{{ booking_path }}#booking">
+    <input type="hidden" name="book" value="1"><input type="hidden" name="day" value="{{ day }}">
+    <label><span>Послуга</span><select name="service_id" required><option value="">Оберіть послугу</option>{% for item in services %}<option value="{{ item.id }}" translate="no" {% if selected and selected.id == item.id %}selected{% endif %}>{{ item.name }}</option>{% endfor %}</select></label>
+    {% if not profile %}<label><span>Майстер</span><select name="master_id"><option value="">Оберіть майстра</option>{% for person in booking_team %}<option value="{{ person.id }}" translate="no" {% if master_id == person.id %}selected{% endif %}>{{ person.name }}</option>{% endfor %}</select></label>{% endif %}
+    <button class="platform-button secondary" type="submit">Показати час</button>
+  </form>
+  {{ date_rail(dates, day, true) }}
+  {% if selected and specialist %}
+    {% if slots %}
+      {% if client %}<form class="visit-confirm" method="post" action="{{ shop_url }}/book">
+        <input type="hidden" name="service_id" value="{{ selected.id }}"><input type="hidden" name="master_id" value="{{ master_id }}"><input type="hidden" name="day" value="{{ day }}"><input type="hidden" name="visit_id" value="{{ visit_id }}">
+      {% else %}<form class="visit-confirm" method="get" action="/maistry/login" data-login-form>
+        <input type="hidden" name="next" value="{{ back }}">
+      {% endif %}
+      {{ slots_rail(slots, 'hour', chosen_hour) }}
+      {{ summary(selected.name, '%g'|format(selected.price), selected.duration, specialist.name) }}
+      {% if wallet %}<label class="visit-voucher"><span>Застосувати ваучер</span><select name="voucher_id"><option value="" data-cost="{{ '%g'|format(selected.price) }}">Без ваучера</option>{% for item, price in wallet %}<option value="{{ item.id }}" data-cost="{{ '%.2f'|format(price) }}">{{ item.title }} · {{ '%.2f'|format(price) }} грн після знижки</option>{% endfor %}</select></label>{% endif %}
+      <footer class="visit-footer"><div><span>Разом</span> <strong><span data-footer-price>{{ '%g'|format(selected.price) }}</span> <span>грн</span></strong></div><button class="platform-button" type="submit">{{ ('Підтвердити перенесення' if visit_id else 'Підтвердити запис') if client else 'Увійти та записатися' }}</button></footer>
+      </form>
+    {% else %}<p class="visit-notice">На цей день вільного часу немає. Оберіть іншу дату.</p>{% endif %}
+  {% elif not selected %}<p class="visit-notice">Спочатку оберіть послугу</p>
+  {% else %}<p class="visit-notice">Оберіть майстра</p>{% endif %}
+  {% else %}<p class="visit-notice">Онлайн-запис тимчасово недоступний.</p>{% endif %}
+</section>

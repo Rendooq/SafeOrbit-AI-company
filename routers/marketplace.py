@@ -171,11 +171,13 @@ async def change_favorite(business_id: int, request: Request, db: AsyncSession =
     except IntegrityError:
         await db.rollback()
     filters = {field: str(form.get(field, ""))[:100] for field in ("q", "city", "day", "max_price", "category", "sort", "saved", "page")}
+    if form.get("return_to") == "profile":
+        return redirect(PREFIX + f"/zaklad/{business_id}")
     return redirect(PREFIX + "?" + urlencode({field: value for field, value in filters.items() if value}) + f"#shop-{business_id}")
 
 
 async def shop_page(business_id, request, db, *, day="", service_id=0, master_id=0, visit_id=0, profile_id=0,
-                    error="", status=200):
+                    error="", status=200, booking=False, hour=""):
     business, listing = await get_listing(db, business_id)
     client = await current_client(request, db)
     services, full_team, mapping = await calendar.services_and_team(db, business_id)
@@ -189,6 +191,10 @@ async def shop_page(business_id, request, db, *, day="", service_id=0, master_id
     bookable = set().union(*(mapping[person.id] for person in team))
     offerings = [item for item in services if item.id in bookable]
     selected = next((item for item in offerings if item.id == service_id), None)
+    if selected and not master_id:
+        eligible = [person for person in team if selected.id in mapping[person.id]]
+        if len(eligible) == 1:
+            master_id = eligible[0].id
     specialist = next((m for m in team if m.id == master_id and selected and selected.id in mapping[m.id]), None)
     today = calendar.now().date()
     chosen_day = calendar.date_in_range(day) if day else today
@@ -222,27 +228,37 @@ async def shop_page(business_id, request, db, *, day="", service_id=0, master_id
         booking_path = PREFIX + f"/visits/{visit_id}/move"
     elif profile:
         booking_path += f"/master/{profile.id}"
-    query = urlencode({"day": day, "service_id": service_id, "master_id": master_id})
+    times = [slot.strftime("%H:%M") for slot in slots]
+    show_booking = booking or bool(visit_id) or selected is not None
+    valid_hour = hour if hour in times else ""
+    chosen_day = chosen_day or today
+    filters = {"book": 1, "service_id": service_id, "master_id": master_id}
+    dates = [
+        (date, booking_path + "?" + urlencode({**filters, "day": date.isoformat()}) + "#booking")
+        for date in (today + timedelta(days=offset) for offset in range(61))
+    ]
+    query = urlencode({**filters, "day": chosen_day.isoformat(), "hour": valid_hour})
+    favorite = bool(client and not show_booking and await db.get(MarketplaceFavorite, (client.id, business.id)))
     return shell("shop", status=status, error=error, client=client, business=business, listing=listing,
                  services=offerings, team=team, booking_team=booking_team, selected=selected, profile=profile,
                  portraits=portraits, rating=rating, review_count=review_count, reviews=reviews, photos=photos,
-                 wallet=wallet, day=str(chosen_day or ""), today=today.isoformat(), max_day=(today+timedelta(days=60)).isoformat(),
-                 master_id=master_id, slots=[slot.strftime("%H:%M") for slot in slots], visit_id=visit_id,
-                 booking_path=booking_path, back=booking_path + "?" + query)
+                 wallet=wallet, day=chosen_day.isoformat(), dates=dates, chosen_hour=valid_hour, favorite=favorite,
+                 weekdays=DAYS, show_booking=show_booking, specialist=specialist, today=today,
+                 master_id=master_id, slots=times, visit_id=visit_id, booking_path=booking_path, back=booking_path + "?" + query)
 
 
 @router.get(PREFIX + "/zaklad/{business_id}")
 async def shop(business_id: int, request: Request, day: str = "", service_id: int = 0, master_id: int = 0,
-               db: AsyncSession = Depends(get_db)):
-    return await shop_page(business_id, request, db, day=day, service_id=service_id, master_id=master_id)
+               book: bool = False, hour: str = "", db: AsyncSession = Depends(get_db)):
+    return await shop_page(business_id, request, db, day=day, service_id=service_id, master_id=master_id, booking=book, hour=hour)
 
 
 @router.get(PREFIX + "/zaklad/{business_id}/master/{profile_id}")
 async def master_profile(business_id: int, profile_id: int, request: Request, day: str = "", service_id: int = 0,
-                         db: AsyncSession = Depends(get_db)):
+                         book: bool = False, hour: str = "", db: AsyncSession = Depends(get_db)):
     if profile_id < 1:
         raise HTTPException(404)
-    return await shop_page(business_id, request, db, day=day, service_id=service_id, profile_id=profile_id)
+    return await shop_page(business_id, request, db, day=day, service_id=service_id, profile_id=profile_id, booking=book, hour=hour)
 
 
 @router.get(PREFIX + "/zaklad/{business_id}/master/{profile_id}/photo")

@@ -93,7 +93,7 @@
           {% endif %}
           <div class="discovery-card-foot">
             <a class="discovery-profile-link" href="{{ detail_url }}">Відкрити профіль</a>
-            {% if offerings %}<a class="platform-button" href="{{ detail_url }}#booking">Забронювати візит <span aria-hidden="true">↗</span></a>{% endif %}
+            {% if offerings %}<a class="platform-button" href="{{ detail_url }}{{ '&amp;'|safe if day else '?' }}book=1#booking">Забронювати візит <span aria-hidden="true">↗</span></a>{% endif %}
           </div>
         </div>
       </article>

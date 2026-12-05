@@ -1,0 +1,66 @@
+.booking-surface .platform-content { padding-top: clamp(.75rem, 3vw, 2rem); }
+.visit-flow { max-width: 750px; margin-inline: auto; border: 1px solid var(--platform-border); border-radius: 18px; background: var(--platform-panel); }
+.visit-heading { display: flex; align-items: center; gap: .65rem; padding: clamp(.95rem, 3.4vw, 1.6rem); border-bottom: 1px solid var(--platform-border); }
+.visit-heading > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.visit-heading h1 { margin: 0; line-height: 1.15; font-size: clamp(1.45rem, 4vw, 2.35rem); letter-spacing: -.045em; }
+.visit-heading p { color: var(--platform-dim); font-size: .82rem; margin-bottom: .18rem; }
+.visit-portrait { object-fit: cover; border-radius: 10px; }
+.visit-close, .visit-arrow {
+  display: inline-grid; place-items: center; width: 42px; height: 42px; flex: 0 0 auto; border: 1px solid var(--platform-border);
+  border-radius: 9px; background: var(--platform-bg); color: var(--platform-text); font-size: 1.4rem; line-height: 1; text-decoration: none;
+}
+.visit-arrow:disabled { opacity: .45; cursor: default; }
+.visit-controls, .visit-contacts {
+  display: flex; align-items: end; flex-wrap: wrap; gap: .6rem;
+  margin: 0; padding: .8rem clamp(.8rem, 3.4vw, 1.6rem);
+}
+.visit-controls label, .visit-contacts label { flex: 1 1 150px; min-width: 0; }
+.visit-dates, .visit-slots { padding: .75rem clamp(.8rem, 3.4vw, 1.6rem); }
+.visit-dates { border-block: 1px solid var(--platform-border); background: var(--platform-bg); }
+.visit-dates h2 { margin: 0 0 .6rem; font-size: 1.05rem; text-transform: capitalize; }
+.visit-dates h2:empty { display: none; }
+.visit-date-controls { display: flex; align-items: center; gap: .45rem; }
+.visit-date-rail { display: flex; min-width: 0; flex: 1; overflow-x: auto; gap: .4rem; padding: .2rem .15rem .4rem; scrollbar-width: thin; }
+.visit-date {
+  flex: 0 0 clamp(45px, 9.5vw, 77px); display: grid; justify-items: center; align-content: center;
+  min-height: 64px; padding: 5px 2px; border: 1px solid var(--platform-border); border-radius: 10px;
+  background: var(--platform-panel); color: var(--platform-text); text-decoration: none;
+}
+.visit-date small { color: var(--platform-dim); font-size: .71rem; }
+.visit-date.is-selected, .visit-time input:checked + span { background: var(--platform-accent); border-color: var(--platform-accent); color: var(--platform-panel); }
+.visit-date.is-selected small { color: inherit; }
+.visit-slots, .visit-contacts { min-width: 0; margin: .55rem 0 0; border: 0; }
+.visit-slots legend, .visit-contacts legend { padding: 0; font-weight: 780; }
+.visit-periods { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 4px; max-width: 365px; margin-bottom: .65rem; padding: 4px; border-radius: 9px; background: var(--platform-bg); }
+.visit-periods button { min-height: 38px; border: 0; border-radius: 7px; color: var(--platform-text); background: transparent; padding: 3px; font-size: .87rem; }
+.visit-periods button[aria-pressed=true] { background: var(--platform-panel); color: var(--platform-accent); box-shadow: inset 0 -2px currentColor; }
+.visit-periods button:disabled { color: var(--platform-dim); opacity: .62; cursor: default; }
+.visit-time-grid { display: flex; gap: .45rem; overflow-x: auto; padding: .2rem .15rem .4rem; scrollbar-width: thin; }
+.visit-time { position: relative; flex: 0 0 72px; }
+.visit-time input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.visit-time span { display: grid; place-items: center; min-height: 42px; border: 1px solid var(--platform-border); border-radius: 8px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.visit-time input:focus-visible + span { outline: 2px solid var(--platform-accent); outline-offset: 2px; }
+.visit-summary {
+  display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .6rem;
+  margin: .65rem clamp(.8rem, 3.4vw, 1.6rem); padding: .75rem .85rem; border-radius: 12px; background: var(--platform-tint);
+}
+.visit-summary > div { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.visit-summary > div:nth-child(2) { text-align: end; }
+.visit-summary > p { grid-column: 1/-1; border-top: 1px solid var(--platform-border); padding-top: .45rem; }
+.visit-summary :is(div > span, p) { color: var(--platform-dim); font-size: .85rem; }
+.visit-voucher { padding: .65rem clamp(.8rem, 3.4vw, 1.6rem); }
+.visit-footer {
+  position: sticky; bottom: 0; z-index: 2; display: grid; gap: .45rem; justify-items: end;
+  margin-top: .55rem; border-top: 1px solid var(--platform-border); background: var(--platform-panel);
+  border-radius: 0 0 18px 18px; padding: .7rem clamp(.8rem, 3.4vw, 1.6rem);
+}
+.platform .visit-footer > .platform-button { width: 100%; }
+.visit-footer strong { font-size: 1.25rem; }
+.visit-notice { margin: .7rem clamp(.8rem, 3.4vw, 1.6rem); padding: .75rem; border-radius: 9px; background: var(--platform-tint); }
+.visit-notice h2 { font-size: 1.1rem; margin: 0; }
+.visit-confirmation-links { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .55rem; }
+@media (max-width: 475px) {
+  .visit-controls > button { width: 100%; }
+  .visit-arrow { width: 32px; height: 44px; }
+  .visit-time { flex-basis: 62px; }
+}

@@ -1,0 +1,39 @@
+{% macro date_rail(dates, day, links=false) %}
+<div class="visit-dates">
+  <h2 data-booking-month translate="no"></h2>
+  <div class="visit-date-controls">
+    <button class="visit-arrow" type="button" data-date-scroll="-1" aria-label="Попередні дати" hidden>‹</button>
+    <div class="visit-date-rail" data-date-rail>
+      {% for date, url in dates %}
+      {% set active = date.isoformat() == day %}
+      {% if links %}<a href="{{ url }}" class="visit-date{% if active %} is-selected{% endif %}" data-date="{{ date.isoformat() }}"{% if active %} aria-current="date"{% endif %} aria-label="{{ date.strftime('%d.%m.%Y') }}">
+      {% else %}<button type="button" class="visit-date{% if active %} is-selected{% endif %}" data-date="{{ date.isoformat() }}" aria-pressed="{{ 'true' if active else 'false' }}" aria-label="{{ date.strftime('%d.%m.%Y') }}">{% endif %}
+        <small data-weekday translate="no">{{ date.strftime('%d.%m') }}</small><strong>{{ date.day }}</strong>
+      {% if links %}</a>{% else %}</button>{% endif %}
+      {% endfor %}
+    </div>
+    <button class="visit-arrow" type="button" data-date-scroll="1" aria-label="Наступні дати" hidden>›</button>
+  </div>
+</div>
+{% endmacro %}
+{% macro slots_rail(slots, field, chosen='') %}
+<fieldset class="visit-slots">
+  <legend>Доступний час</legend>
+  <div class="visit-periods" data-periods hidden>
+    {% for key, label in [('morning','Ранок'),('afternoon','День'),('evening','Вечір')] %}
+    <button type="button" data-period="{{ key }}" aria-pressed="false">{{ label }}</button>
+    {% endfor %}
+  </div>
+  <div class="visit-time-grid" data-time-grid>
+  {% for time in slots %}<label class="visit-time"><input type="radio" name="{{ field }}" value="{{ time }}"{% if time == chosen %} checked{% endif %} required><span>{{ time }}</span></label>{% endfor %}
+  </div>
+  <p class="fine" role="status" data-time-status hidden></p>
+</fieldset>
+{% endmacro %}
+{% macro summary(name='', price='', duration='', master='') %}
+<div class="visit-summary" data-summary{% if not name %} hidden{% endif %}>
+  <div><strong data-summary-name translate="no">{{ name }}</strong><span data-summary-time translate="no"></span></div>
+  <div><strong><span data-summary-price>{{ price }}</span> <span>грн</span></strong><span><span data-summary-duration>{{ duration }}</span> <span>хв</span></span></div>
+  {% if master %}<p><span>Майстер</span> <strong data-summary-master translate="no">{{ master }}</strong></p>{% endif %}
+</div>
+{% endmacro %}

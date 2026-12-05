@@ -26,7 +26,7 @@
   </div>
   {% elif can_review %}
   <div class="customer-visit-actions">
-    {% if listed %}<a class="customer-link" href="/maistry/zaklad/{{ appointment.business_id }}#booking"><span>Записатися знову</span> {{ icon('arrow') }}</a>{% endif %}
+    {% if listed %}<a class="customer-link" href="/maistry/zaklad/{{ appointment.business_id }}?book=1#booking"><span>Записатися знову</span> {{ icon('arrow') }}</a>{% endif %}
     {% if review %}
     <span class="customer-rating"><span>Ваша оцінка</span> {{ review.rating }} / 5 <span aria-hidden="true">★</span></span>
     {% else %}

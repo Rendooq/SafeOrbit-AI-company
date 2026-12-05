@@ -1,0 +1,51 @@
+{% extends "platform/base.html" %}
+{% from "platform/booking-controls.html" import date_rail, slots_rail, summary %}
+{% block title %}{{ heading }} · SafeOrbit{% endblock %}
+{% block meta %}{% if demo %}<meta name="robots" content="noindex">{% endif %}{% endblock %}
+{% block links %}{% if demo %}<a href="{{ calendar_url }}">Календар демо</a>{% else %}<a href="/maistry">Знайти майстра</a>{% endif %}{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="/static/v2/booking-flow.css?v=1">
+<script src="/static/v2/booking-flow.js?v=1" defer></script>
+{% endblock %}
+{% block locale_assets %}<script defer src="/static/locales/widget.js?v=demo-funnel"></script><script defer src="/static/locales/booking-flow.js?v=1"></script>{% endblock %}
+{% block surface %}shop-profile booking-surface{% endblock %}
+{% block content %}
+<section class="visit-flow" data-booking-flow data-mode="{{ 'retail' if retail else 'widget' }}" data-slots-url="{{ slots_url }}" aria-labelledby="widget-title">
+  <header class="visit-heading">
+    <div><p translate="no">{{ business.name }}</p><h1 id="widget-title">{{ heading if demo else ('Онлайн-замовлення' if retail else 'Онлайн-запис') }}</h1></div>
+  </header>
+  {% if demo and booked_day %}
+    <section class="visit-notice demo-confirmation" aria-labelledby="demo-booked-title">
+      <h2 id="demo-booked-title">Демозапис створено.</h2>
+      {% if booking %}<p><strong translate="no">{{ booking[0].service_type }}</strong> · <time datetime="{{ booking[0].appointment_time.isoformat(timespec='minutes') }}">{{ booking[0].appointment_time.strftime('%d.%m.%Y %H:%M') }}</time>{% if booking[1] %} · <span translate="no">{{ booking[1] }}</span>{% endif %}</p>{% endif %}
+      <div class="visit-confirmation-links"><a class="platform-button secondary" href="{{ calendar_url }}">Побачити в календарі демо</a><a class="platform-button" href="/register?industry=barbershop">Підключити запис для свого салону</a></div>
+      <p class="fine">Реєстрація без оплати</p>
+    </section>
+  {% endif %}
+  <p class="visit-notice" data-booking-notice role="status" hidden></p>
+  {% if services %}
+  <form method="post" action="{{ action }}" id="bookingForm">
+    <div class="visit-controls">
+      <label><span>{{ booking_labels.service_single }}</span><select name="service" required><option value="" selected>Оберіть послугу</option>{% for service in services %}<option value="{{ service.name }}" data-price="{{ '%g'|format(service.price) }}" data-duration="{{ service.duration }}" translate="no">{{ service.name }}</option>{% endfor %}</select></label>
+      {% if masters and not retail %}<label><span>{{ booking_labels.master_single }}</span><select name="master_id"><option value="">Будь-який майстер</option>{% for master in masters %}<option value="{{ master.id }}" translate="no">{{ master.name }}</option>{% endfor %}</select></label>{% endif %}
+    </div>
+    <input type="hidden" name="date" id="selectedDate" value="{{ day }}">
+    {{ date_rail(date_rows, day) }}
+    {{ slots_rail([], 'time') }}
+    {{ summary(master='Будь-який майстер' if not retail else '') }}
+    {% if not demo %}
+    <fieldset class="visit-contacts" data-contacts hidden disabled>
+      <legend>Ваші контакти</legend>
+      <label><span>Ім'я</span><input name="name" autocomplete="name" required maxlength="160"></label>
+      <label><span>Телефон</span><input name="phone" type="tel" autocomplete="tel" required maxlength="32" placeholder="+380..."></label>
+      {% if retail %}<label><span>Адреса доставки</span><input name="delivery_address" autocomplete="street-address" required></label>{% endif %}
+    </fieldset>
+    {% endif %}
+    <footer class="visit-footer"><div data-total hidden><span>Разом</span> <strong><span data-footer-price></span> <span>грн</span></strong></div>
+      {% if not demo %}<button class="platform-button" type="button" data-continue disabled>Далі</button>{% endif %}
+      <button class="platform-button" type="submit" {% if not demo %}hidden{% endif %} disabled>{{ 'Підтвердити замовлення' if retail else 'Підтвердити запис' }}</button>
+    </footer>
+  </form>
+  {% else %}<p class="visit-notice">Онлайн-запис тимчасово недоступний.</p>{% endif %}
+</section>
+{% endblock %}

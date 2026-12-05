@@ -1,4 +1,3 @@
-import html
 import logging
 from typing import Optional
 from datetime import datetime, time as clock_time, timedelta
@@ -22,8 +21,7 @@ from services.integrations import (push_to_beauty_pro, push_to_cleverbox,
                                     push_to_uspacy)
 from services.notifications import send_new_appointment_notifications
 from services.marketplace import conflicts, date_in_range, now, occupied
-from utils.request_security import protect_forms
-from utils.templates import render_template, with_site_chrome
+from utils.templates import render_template
 
 router = APIRouter(prefix="/widget", tags=["Widget"])
 logger = logging.getLogger(__name__)
@@ -107,314 +105,25 @@ async def render_booking_widget(
     services = (await db.execute(select(Service).where(Service.business_id == business_id))).scalars().all()
     masters = (await db.execute(select(Master).where(and_(Master.business_id == business_id, Master.is_active == True)))).scalars().all()
     
-    s_opts = "".join(f"<option value='{html.escape(s.name)}'>{html.escape(s.name)} ({s.price} грн)</option>" for s in services)
-    m_opts = "".join(f"<option value='{m.id}'>{html.escape(m.name)}</option>" for m in masters)
-    
-    l = LABELS.get(biz.type, LABELS["generic"])
-    
-    w_l = {
-        "barbershop": {"details": "Деталі візиту", "date": "Оберіть дату", "time": "Оберіть час", "btn": "Підтвердити запис"},
-        "retail": {"details": "Що замовляємо?", "date": "Бажана дата отримання", "time": "Орієнтовний час", "btn": "Підтвердити замовлення"},
-    }.get(biz.type, {"details": "Деталі візиту", "date": "Оберіть дату", "time": "Оберіть час", "btn": "Підтвердити запис"})
-    
-    icon_details = "fa-shopping-bag" if biz.type == 'retail' else "fa-cut"
-    title = "Демо онлайн-запису" if demo else f"Онлайн-запис | {html.escape(biz.name)}"
-    heading = "Демо онлайн-запису" if demo else html.escape(biz.name)
-    intro = ("Оберіть час як клієнт і перевірте створений візит у календарі."
-             if demo else "Оберіть послугу та зручний час")
-    booking_action = f"{DEMO_BOOKING_PATH}/book" if demo else f"/widget/book/{business_id}"
-    slots_url = f"{DEMO_BOOKING_PATH}/slots" if demo else f"/widget/{business_id}/slots"
-    contacts = """
-                <div class="glass-card">
-                    <h2 class="section-title">Контакти для демо</h2>
-                    <p class="mb-0">Запис створюється для гостя демо. Вводити ім’я чи телефон не потрібно.</p>
-                </div>
-    """ if demo else """
-                <div class="glass-card">
-                    <h2 class="section-title"><i class="fas fa-user text-primary opacity-75" aria-hidden="true"></i> Ваші контакти</h2>
-                    <div class="mb-3"><input name="name" class="input-modern" aria-label="Ім’я" autocomplete="name" required placeholder="Ім'я"></div>
-                    <div><input name="phone" type="tel" class="input-modern" aria-label="Телефон" autocomplete="tel" required placeholder="+380..."></div>
-                </div>
-    """
-    calendar_link = ""
-    confirmation = ""
-    if demo:
-        if booking:
-            appointment, master_name = booking
-            booked_day = appointment.appointment_time.date().isoformat()
-        calendar_url = "/admin"
-        if booked_day:
-            calendar_url += f"?day={html.escape(booked_day, quote=True)}#day-agenda"
-        calendar_link = f'<a class="booking-secondary" href="{calendar_url}">Календар демо</a>'
-        if booked_day:
-            calendar_row = ""
-            summary_text = "Відкрийте календар, щоб побачити цей візит."
-            if booking:
-                summary_text = "Ось як візит виглядає в календарі салону."
-                date_label = appointment.appointment_time.strftime("%d.%m.%Y")
-                time_label = appointment.appointment_time.strftime("%H:%M")
-                master_label = html.escape(master_name) if master_name else "Будь-який майстер"
-                calendar_row = f"""
-                    <div class="demo-calendar-row">
-                        <time datetime="{booked_day}T{time_label}">{date_label}<strong>{time_label}</strong></time>
-                        <div><strong>{html.escape(appointment.service_type)}</strong><span>{master_label}</span></div>
-                    </div>
-                """
-            confirmation = f"""
-                <section class="glass-card demo-confirmation" aria-labelledby="demo-booked-title">
-                    <h2 class="section-title" id="demo-booked-title">Демозапис створено.</h2>
-                    <p>{summary_text}</p>
-                    {calendar_row}
-                    <a class="booking-secondary" href="{calendar_url}">Побачити в календарі демо</a>
-                    <a class="btn-super demo-signup" href="/register?industry=barbershop">Підключити запис для свого салону</a>
-                    <p class="demo-signup-note mb-0">Реєстрація без оплати</p>
-                </section>
-            """
+    today = now().date()
+    retail = biz.type == "retail"
+    dates = [(today + timedelta(days=offset), "") for offset in range(int(retail), 30 + int(retail))]
+    calendar_url = "/admin"
+    if booking:
+        booked_day = booking[0].appointment_time.date().isoformat()
+    if booked_day:
+        calendar_url += f"?day={booked_day}#day-agenda"
 
-    delivery_html = f"""
-                <div class="glass-card">
-                    <h2 class="section-title"><i class="fas fa-truck text-primary opacity-75" aria-hidden="true"></i> Доставка</h2>
-                    <div class="mb-3"><input name="delivery_address" class="input-modern" aria-label="Адреса доставки" autocomplete="street-address" required placeholder="Місто, № відділення пошти або адреса..."></div>
-                </div>
-    """ if biz.type == 'retail' else ""
-
-    language_select = render_template("partials/language-select.html")
-    theme_toggle = render_template("partials/theme-toggle.html")
-    html_content = f"""<!DOCTYPE html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>{title}</title>
-    <link href="/static/vendor/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="/static/vendor/fontawesome/css/all.min.css">
-    <link rel="stylesheet" href="/static/v2/core.css">
-    <script defer src="/static/locales/catalog.js?v=complete-locales1"></script>
-    <script defer src="/static/locales/widget.js?v=demo-funnel"></script>
-    <script defer src="/static/i18n.js?v=complete-locales1"></script>
-    <link rel="stylesheet" href="/static/v2/booking-widget.css?v=2">
-    </head>
-    <body class="booking-widget">
-        <div class="toast-msg" id="toastMsg" role="status" aria-live="polite"></div>
-        
-        <header class="booking-header">
-            <div class="booking-mast">
-                <a class="brand-v2" href="/" target="_top"><img src="/static/v2/brand.svg" alt="" width="34" height="34">SafeOrbit</a>
-                <div class="booking-tools">{language_select}{theme_toggle}</div>
-            </div>
-            <div class="booking-intro">
-                <h1>{heading}</h1>
-                <p>{intro}</p>
-                {calendar_link}
-            </div>
-        </header>
-
-        <main class="booking-container">
-            {confirmation}
-            <form action="{booking_action}" method="post" id="bookingForm">
-                <div class="glass-card">
-                    <h2 class="section-title"><i class="fas {icon_details} text-primary opacity-75" aria-hidden="true"></i> {w_l['details']}</h2>
-                    <div class="mb-3">
-                        <select name="service" class="input-modern" aria-label="{html.escape(l['service_single'])}" required>
-                            <option value="" disabled selected hidden>Оберіть {l['service_single'].lower()}...</option>
-                            {s_opts}
-                        </select>
-                    </div>
-                    <div>
-                        <select name="master_id" class="input-modern" aria-label="{html.escape(l['master_single'])}">
-                            <option value="">Будь-який {l['master_single'].lower()}</option>
-                            {m_opts}
-                        </select>
-                    </div>
-                </div>
-                
-                <div class="glass-card">
-                    <h2 class="section-title"><i class="fas fa-calendar-alt text-primary opacity-75" aria-hidden="true"></i> {w_l['date']}</h2>
-                    <div id="dateCards" class="date-scroll"></div>
-                    <input type="hidden" name="date" id="selectedDate" required>
-                </div>
-                
-                <div class="glass-card">
-                    <h2 class="section-title"><i class="fas fa-clock text-primary opacity-75" aria-hidden="true"></i> {w_l['time']}</h2>
-                    <div id="timeSlots" class="time-grid">
-                        <div class="time-hint text-center w-100 py-3" style="grid-column: 1 / -1;">Спочатку оберіть дату</div>
-                    </div>
-                    <input type="hidden" name="time" id="selectedTime" required>
-                </div>
-                
-                {contacts}
-                
-                {delivery_html}
-                
-                <div>
-                    <button type="submit" class="btn-super"><i class="fas fa-check-circle me-2" aria-hidden="true"></i>{w_l['btn']}</button>
-                </div> 
-            </form>
-        </main>
-
-        <script>
-
-        const dateCardsContainer = document.getElementById('dateCards');
-        const timeSlotsContainer = document.getElementById('timeSlots');
-        const selectedDateInput = document.getElementById('selectedDate');
-        const selectedTimeInput = document.getElementById('selectedTime');
-        const serviceInput = document.querySelector('select[name="service"]');
-        const masterInput = document.querySelector('select[name="master_id"]');
-        const retailBooking = {'true' if biz.type == 'retail' else 'false'};
-        const demoBooking = {'true' if demo else 'false'};
-        let slotsRequest;
-        const today = new Date();
-
-        function generateDates() {{
-            const startOffset = retailBooking ? 1 : 0;
-            for (let i = startOffset; i < 30 + startOffset; i++) {{
-                let d = new Date();
-                d.setDate(today.getDate() + i);
-                
-                let dayNum = d.getDate();
-                let monthNum = String(d.getMonth() + 1).padStart(2, '0'); 
-                let yearNum = d.getFullYear();
-                let dateString = `${{yearNum}}-${{monthNum}}-${{String(dayNum).padStart(2, '0')}}`;
-                
-                const card = document.createElement('button');
-                card.type = 'button';
-                card.className = 'date-card';
-                card.dataset.bookingDay = String(i);
-                card.dataset.bookingDate = dateString;
-                card.setAttribute('data-i18n-ignore', '');
-                card.setAttribute('aria-pressed', 'false');
-                card.innerHTML = `<span class="day-name"></span><span class="day-num">${{dayNum}}</span>`;
-                card.onclick = () => selectDate(card, dateString);
-                dateCardsContainer.appendChild(card);
-                if (demoBooking && i === 1) selectDate(card, dateString);
-            }}
-            updateDateLabels();
-        }}
-
-        function updateDateLabels() {{
-            const locale = document.documentElement.lang;
-            const relative = new Intl.RelativeTimeFormat(locale, {{ numeric: 'auto' }});
-            const weekday = new Intl.DateTimeFormat(locale, {{ weekday: 'short' }});
-            const fullDate = new Intl.DateTimeFormat(locale, {{ dateStyle: 'full' }});
-            for (const card of dateCardsContainer.children) {{
-                const offset = Number(card.dataset.bookingDay);
-                const date = new Date(`${{card.dataset.bookingDate}}T12:00:00`);
-                card.querySelector('.day-name').textContent = offset < 2 ? relative.format(offset, 'day') : weekday.format(date);
-                card.setAttribute('aria-label', fullDate.format(date));
-            }}
-        }}
-
-        function selectDate(element, dateStr) {{
-            document.querySelectorAll('.date-card.active').forEach(el => {{
-                el.classList.remove('active');
-                el.setAttribute('aria-pressed', 'false');
-            }});
-            element.classList.add('active');
-            element.setAttribute('aria-pressed', 'true');
-            selectedDateInput.value = dateStr;
-            generateTimes();
-        }}
-
-        function renderTimes(times, hint = '') {{
-            timeSlotsContainer.replaceChildren();
-            if (hint) {{
-                const message = document.createElement('div');
-                message.className = 'time-hint text-center w-100 py-3';
-                message.style.gridColumn = '1 / -1';
-                message.setAttribute('role', 'status');
-                message.textContent = hint;
-                timeSlotsContainer.appendChild(message);
-                return;
-            }}
-            for (const timeStr of times) {{
-                const button = document.createElement('button');
-                button.type = 'button';
-                button.className = 'time-slot';
-                button.textContent = timeStr;
-                button.setAttribute('aria-pressed', 'false');
-                button.onclick = () => selectTime(button, timeStr);
-                timeSlotsContainer.appendChild(button);
-            }}
-        }}
-
-        function retailTimes(day) {{
-            const current = new Date();
-            const todayString = `${{current.getFullYear()}}-${{String(current.getMonth()+1).padStart(2, '0')}}-${{String(current.getDate()).padStart(2, '0')}}`;
-            const times = [];
-            for (let hour = 9; hour <= 19; hour++) {{
-                for (const minute of [0, 30]) {{
-                    if (day === todayString && hour * 60 + minute <= current.getHours() * 60 + current.getMinutes()) continue;
-                    times.push(`${{String(hour).padStart(2, '0')}}:${{String(minute).padStart(2, '0')}}`);
-                }}
-            }}
-            return times;
-        }}
-
-        async function generateTimes() {{
-            slotsRequest?.abort();
-            selectedTimeInput.value = '';
-            const day = selectedDateInput.value;
-            if (!day) {{
-                renderTimes([], 'Спочатку оберіть дату');
-                return;
-            }}
-            if (retailBooking) {{
-                renderTimes(retailTimes(day));
-                return;
-            }}
-            if (!serviceInput.value) {{
-                renderTimes([], 'Спочатку оберіть послугу');
-                return;
-            }}
-            const request = new AbortController();
-            slotsRequest = request;
-            const query = new URLSearchParams({{ day, service: serviceInput.value }});
-            if (masterInput.value) query.set('master_id', masterInput.value);
-            renderTimes([], 'Перевіряємо вільний час…');
-            try {{
-                const response = await fetch(`{slots_url}?${{query}}`, {{ signal: request.signal }});
-                if (!response.ok) throw new Error('Availability request failed');
-                const {{ times }} = await response.json();
-                if (!request.signal.aborted) renderTimes(times, times.length ? '' : 'На цей день вільного часу немає. Оберіть іншу дату.');
-            }} catch {{
-                if (!request.signal.aborted) renderTimes([], 'Не вдалося перевірити час. Оберіть дату ще раз.');
-            }}
-        }}
-        
-        function selectTime(element, timeStr) {{
-            document.querySelectorAll('.time-slot.active').forEach(el => {{
-                el.classList.remove('active');
-                el.setAttribute('aria-pressed', 'false');
-            }});
-            element.classList.add('active');
-            element.setAttribute('aria-pressed', 'true');
-            selectedTimeInput.value = timeStr;
-        }}
-
-            function showToast(msg, isError = false) {{
-                const toast = document.getElementById('toastMsg'); 
-                toast.innerText = msg;
-                if(isError) toast.classList.add('error');
-                toast.classList.add('show');
-                setTimeout(() => toast.classList.remove('show', 'error'), 4000);
-            }}
-
-        generateDates();
-        window.addEventListener('safeorbit:language-changed', updateDateLabels);
-        serviceInput.addEventListener('change', generateTimes);
-        masterInput.addEventListener('change', generateTimes);
-
-        document.getElementById('bookingForm').addEventListener('submit', function(e) {{
-            if(!selectedDateInput.value || !selectedTimeInput.value) {{ 
-                e.preventDefault();
-                    showToast('Будь ласка, оберіть дату та час візиту!', true);
-            }}
-        }});
-
-        const urlParams = new URLSearchParams(window.location.search);
-            if(!demoBooking && urlParams.get('msg') === 'success') showToast('✅ Ваш запис успішно створено! Чекаємо на вас.');
-            if(urlParams.get('msg') === 'taken') showToast('⚠️ На жаль, цей час вже зайнятий. Оберіть інший.', true); 
-        if(urlParams.get('msg') === 'past_time') showToast('⚠️ Цей час вже минув. Оберіть інший.', true); 
-        if(urlParams.get('msg') === 'blocked') showToast('⛔ Вибачте, бронювання для вашого номера тимчасово недоступне.', true); 
-        </script>
-    </body></html>"""
-    headers = {"X-Robots-Tag": "noindex"} if demo else None
-    return HTMLResponse(content=protect_forms(with_site_chrome(html_content)), headers=headers)
+    content = render_template(
+        "platform/widget-booking.html", business=biz, services=services, masters=masters,
+        date_rows=dates, day=(today + timedelta(days=int(demo or retail))).isoformat(),
+        heading="Демо онлайн-запису" if demo else biz.name, retail=retail, demo=demo,
+        action=f"{DEMO_BOOKING_PATH}/book" if demo else f"/widget/book/{business_id}",
+        slots_url=f"{DEMO_BOOKING_PATH}/slots" if demo else f"/widget/{business_id}/slots",
+        calendar_url=calendar_url, booked_day=booked_day, booking=booking,
+        booking_labels=LABELS.get(biz.type, LABELS["generic"]),
+    )
+    return HTMLResponse(content, headers={"X-Robots-Tag": "noindex"} if demo else None)
 
 
 @router.get("/{business_id}/slots")

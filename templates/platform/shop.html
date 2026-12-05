@@ -2,101 +2,61 @@
 {% block title_attributes %} data-translate-part="Онлайн-запис"{% endblock %}
 {% block title %}{{ profile.name if profile else business.name }} · Онлайн-запис — SafeOrbit{% endblock %}
 {% block links %}<a href="/maistry">Знайти майстра</a><a href="/maistry/account">{{ 'Мої візити' if client else 'Увійти клієнтом' }}</a>{% endblock %}
-{% block styles %}<link rel="stylesheet" href="/static/v2/shop.css?v=2">{% endblock %}
-{% block surface %}shop-profile{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="/static/v2/shop.css?v=service-list">
+<link rel="stylesheet" href="/static/v2/booking-flow.css?v=1">
+<script src="/static/v2/booking-flow.js?v=1" defer></script>
+{% endblock %}
+{% block locale_assets %}<script defer src="/static/locales/booking-flow.js?v=1"></script>{% endblock %}
+{% block surface %}shop-profile{% if show_booking %} booking-surface{% endif %}{% endblock %}
 {% block content %}
 {% set shop_url = '/maistry/zaklad/' ~ business.id %}
-{% set booking_title = 'Перенести запис' if visit_id else 'Забронювати візит' %}
 {% set has_portrait = profile and profile.id in portraits %}
 {% set photo_url = shop_url ~ '/master/' ~ profile.id ~ '/photo' if has_portrait else '' %}
-<div class="shop-breadcrumb">
-  <a class="back-link" href="/maistry">← Усі заклади</a>
-  {% if profile %}<span aria-hidden="true">/</span><a href="{{ shop_url }}" translate="no">{{ business.name }}</a>{% endif %}
-</div>
-<section class="shop-head{% if has_portrait %} shop-head-portrait{% endif %}" aria-labelledby="shop-title">
-  {% if photos or has_portrait %}
-  <div class="shop-top-photos">
-    {% if has_portrait %}
-      <a href="{{ photo_url }}"><img class="shop-cover shop-portrait" src="{{ photo_url }}" alt="{{ profile.name }}" width="540" height="460" fetchpriority="high" translate="no"></a>
-    {% else %}
-      <a href="/maistry/photo/{{ photos[0].id }}"><img class="shop-cover" src="/maistry/photo/{{ photos[0].id }}" alt="{{ photos[0].caption or business.name }}" width="680" height="410" fetchpriority="high" translate="no"></a>
-      {% if photos|length > 1 %}
-      <div class="shop-thumbs">
-        {% for photo in photos[1:4] %}
-        <a href="/maistry/photo/{{ photo.id }}"><img src="/maistry/photo/{{ photo.id }}" alt="{{ photo.caption or business.name }}" width="180" height="110" loading="lazy" translate="no"></a>
-        {% endfor %}
-      </div>
-      {% endif %}
-    {% endif %}
-  </div>
+{% if show_booking %}
+  {% include "platform/market-booking.html" %}
+{% else %}
+<div class="shop-breadcrumb"><a href="{{ shop_url if profile else '/maistry' }}">{{ '← До закладу' if profile else '← Усі заклади' }}</a></div>
+<header class="shop-sticky">
+  {% if photo_url or photos %}
+  <img class="shop-avatar" src="{{ photo_url or '/maistry/photo/' ~ photos[0].id }}" width="56" height="56" alt="">
   {% endif %}
-  <header class="shop-identity">
-    {% if profile and profile.role %}<p class="platform-kicker" translate="no">{{ profile.role }}</p>{% endif %}
-    <h1 id="shop-title" translate="no">{{ profile.name if profile else business.name }}</h1>
-    {% if review_count %}
-    <a class="shop-rating-summary" href="#reviews"><span aria-hidden="true">★</span><strong>{{ '%.1f'|format(rating) }} / 5</strong><span>·</span><span><span>Відгуки</span> ({{ review_count }})</span></a>
+  <div class="shop-identity">
+    <h1 translate="no">{{ profile.name if profile else business.name }}</h1>
+    <p translate="no">{{ listing.city }}, {{ listing.address }}</p>
+  </div>
+  <div class="shop-primary-actions">
+    {% if not profile and client %}
+    <form method="post" action="{{ shop_url }}/favorite">
+      <input type="hidden" name="return_to" value="profile">
+      <button class="shop-save" name="favorite" value="{{ 'no' if favorite else 'yes' }}" aria-pressed="{{ 'true' if favorite else 'false' }}" aria-label="{{ 'Видалити зі збережених' if favorite else 'Зберегти заклад' }}"><span aria-hidden="true">{{ '♥' if favorite else '♡' }}</span></button>
+    </form>
     {% endif %}
-    {% if profile %}<p><a href="{{ shop_url }}" translate="no">{{ business.name }}</a></p>{% endif %}
-    <p class="shop-address" translate="no">{{ listing.city }}, {{ listing.address }}</p>
-    {% if listing.description and not profile %}<p class="preserve shop-description" translate="no">{{ listing.description }}</p>{% endif %}
-    {% if services %}<a class="platform-button shop-quick-book" href="#booking">{{ booking_title }} <span aria-hidden="true">↗</span></a>{% endif %}
-  </header>
-</section>
-<nav class="shop-sections" aria-label="Навігація">
-  {% if services %}<a href="#services">Послуги</a>{% endif %}
-  {% if team and not profile %}<a href="#team">Майстри</a>{% endif %}
-  {% if photos %}<a href="#portfolio">Фото закладу <span>({{ photos|length }})</span></a>{% endif %}
-  <a href="#reviews">Відгуки</a>
-</nav>
-<div class="detail-grid shop-detail">
-  <div class="records">
-    <section class="platform-panel" id="services">
-      <h2>Послуги</h2>
+    {% if services %}<a class="platform-button" href="{{ booking_path }}?book=1&amp;day={{ day }}#booking">Записатися <span aria-hidden="true">↗</span></a>{% endif %}
+  </div>
+</header>
+<div id="booking" class="shop-grid">
+  <div class="shop-main">
+    {% if review_count %}
+    <a class="shop-rating-summary" href="#reviews"><span aria-hidden="true">★</span><strong>{{ '%.1f'|format(rating) }} / 5</strong><span>Відгуки ({{ review_count }})</span></a>
+    {% endif %}
+    <section class="shop-catalog" id="services" aria-labelledby="shop-services-title">
+      <header class="shop-service-head"><h2 id="shop-services-title">Послуги</h2>
       {% if services|length > 1 %}
-      <label class="shop-service-filter" hidden data-service-filter><span>Пошук послуги</span>
-        <input type="search" placeholder="Наприклад, чоловіча стрижка">
-      </label>
-      <p class="fine shop-service-empty" role="status" hidden data-service-empty>Послуг за цим запитом немає.</p>
+      <label class="shop-service-filter" hidden data-service-filter><span class="sr-only">Пошук послуги</span><input type="search" placeholder="Пошук послуги"></label>
       {% endif %}
+      </header>
+      <p class="fine shop-service-empty" role="status" hidden data-service-empty>Послуг за цим запитом немає.</p>
       <ul class="shop-services">
         {% for item in services %}
-        <li data-service-name="{{ item.name }}"{% if selected and selected.id == item.id %} class="shop-service-selected"{% endif %}>
-          <div><h3 translate="no">{{ item.name }}</h3><small>{{ item.duration }} <span>хв</span></small></div>
-          <div class="shop-service-action">
-            <strong>{{ '%g'|format(item.price) }} <span>грн</span></strong>
-            <a class="platform-button secondary" href="{{ booking_path }}?service_id={{ item.id }}&amp;day={{ day }}#booking">Обрати</a>
-          </div>
+        <li data-service-name="{{ item.name }}"><h3 translate="no">{{ item.name }}</h3>
+          <div class="shop-service-price"><strong>{{ '%g'|format(item.price) }} <span>грн</span></strong><small>{{ item.duration }} <span>хв</span></small></div>
+          <a class="platform-button" href="{{ booking_path }}?service_id={{ item.id }}&amp;day={{ day }}#booking">Записатися</a>
         </li>
-        {% else %}<li>Онлайн-запис тимчасово недоступний.</li>{% endfor %}
+        {% else %}<li class="shop-service-empty">Онлайн-запис тимчасово недоступний.</li>{% endfor %}
       </ul>
     </section>
-    {% if team and not profile %}
-    <section class="platform-panel" id="team">
-      <h2>Майстри</h2>
-      <ul class="shop-team">
-        {% for person in team %}
-        {% set master_url = shop_url ~ '/master/' ~ person.id %}
-        <li>
-          <a class="shop-master" href="{{ master_url }}{% if day %}?day={{ day }}{% endif %}">
-            {% if person.id in portraits %}<img src="{{ master_url }}/photo" alt="" width="58" height="58" loading="lazy">{% endif %}
-            <span class="shop-master-name"><strong translate="no">{{ person.name }}</strong>{% if person.role %}<small translate="no">{{ person.role }}</small>{% endif %}</span>
-            <span class="shop-master-link">Відкрити профіль <span aria-hidden="true">↗</span></span>
-          </a>
-        </li>
-        {% endfor %}
-      </ul>
-    </section>
-    {% endif %}
-    {% if photos %}
-    <section class="platform-panel" id="portfolio"><h2>Фото закладу</h2>
-      <div class="shop-photos">
-        {% for photo in photos %}
-        <figure><a href="/maistry/photo/{{ photo.id }}"><img src="/maistry/photo/{{ photo.id }}" alt="{{ photo.caption or business.name }}" translate="no" loading="lazy"></a>{% if photo.caption %}<figcaption translate="no">{{ photo.caption }}</figcaption>{% endif %}</figure>
-        {% endfor %}
-      </div>
-    </section>
-    {% endif %}
-    <section class="platform-panel reviews" id="reviews">
+    <section class="shop-reviews" id="reviews">
       <h2>Відгуки після візиту</h2>
       {% for review, name, specialist, service in reviews %}
       <article>
@@ -104,41 +64,42 @@
         <p class="fine"><span translate="no">{{ service }}</span>{% if specialist and not profile %} · <span translate="no">{{ specialist }}</span>{% endif %}</p>
         {% if review.comment %}<p class="preserve" translate="no">{{ review.comment }}</p>{% endif %}
       </article>
-      {% else %}<p>Відгуків поки немає.</p>{% endfor %}
+      {% else %}<p class="fine">Відгуків поки немає.</p>{% endfor %}
     </section>
   </div>
-  {% if services %}
-  <section class="platform-panel booking-panel" id="booking" aria-labelledby="booking-title" tabindex="-1">
-    <h2 id="booking-title">{{ booking_title }}</h2>
-    {% if selected %}
-    <div class="shop-booking-selection"><strong translate="no">{{ selected.name }}</strong><small>{{ selected.duration }} <span>хв</span> · {{ '%g'|format(selected.price) }} <span>грн</span></small></div>
+  <aside class="shop-rail">
+    {% if photos %}
+    <section aria-labelledby="shop-gallery-title"><h2 id="shop-gallery-title">Фото закладу</h2>
+      <div class="shop-gallery">
+      {% for photo in photos %}<a href="/maistry/photo/{{ photo.id }}"><img src="/maistry/photo/{{ photo.id }}" alt="{{ photo.caption or business.name }}" width="420" height="270" loading="lazy" translate="no"></a>{% endfor %}
+      </div>
+    </section>
     {% endif %}
-    <form method="get" action="{{ booking_path }}#booking">
-      <label>Послуга<select name="service_id" required><option value="">Оберіть послугу</option>{% for item in services %}<option value="{{ item.id }}" translate="no" {% if selected and selected.id == item.id %}selected{% endif %}>{{ item.name }}</option>{% endfor %}</select></label>
-      {% if not profile %}
-      <label>Майстер<select name="master_id" required><option value="">Оберіть майстра</option>{% for person in booking_team %}<option value="{{ person.id }}" translate="no" {% if master_id == person.id %}selected{% endif %}>{{ person.name }}</option>{% endfor %}</select></label>
-      {% endif %}
-      <label>Дата<input type="date" name="day" value="{{ day }}" min="{{ today }}" max="{{ max_day }}" required></label>
-      <button class="platform-button secondary">Показати час</button>
-    </form>
-    {% if master_id and selected %}
-      {% if slots %}
-        {% if client %}
-        <form method="post" action="{{ shop_url }}/book">
-          <input type="hidden" name="service_id" value="{{ selected.id }}"><input type="hidden" name="master_id" value="{{ master_id }}"><input type="hidden" name="day" value="{{ day }}"><input type="hidden" name="visit_id" value="{{ visit_id }}">
-          <fieldset class="slot-set"><legend>Доступний час</legend>{% for slot in slots %}<label><input type="radio" name="hour" value="{{ slot }}" required><span>{{ slot }}</span></label>{% endfor %}</fieldset>
-          {% if wallet %}<label>Застосувати ваучер <select name="voucher_id"><option value="">Без ваучера</option>{% for item, price in wallet %}<option value="{{ item.id }}">{{ item.title }} · {{ '%.2f'|format(price) }} грн після знижки</option>{% endfor %}</select></label>{% endif %}
-          <button class="platform-button">{{ 'Підтвердити перенесення' if visit_id else 'Підтвердити запис' }}</button>
-        </form>
-        {% else %}
-        <p class="fine">Доступний час</p>
-        <div class="slot-preview">{% for slot in slots[:8] %}<span>{{ slot }}</span>{% endfor %}{% if slots|length > 8 %}<span>+{{ slots|length - 8 }}</span>{% endif %}</div>
-        <a class="platform-button" href="/maistry/login?next={{ back|urlencode }}">Увійти та записатися</a>
-        {% endif %}
-      {% elif profile %}<p class="fine">На цю дату немає доступного часу. Оберіть інший день або послугу.</p>
-      {% else %}<p class="fine">Немає доступних слотів. Змініть послугу, дату або майстра.</p>{% endif %}
+    {% if listing.description or profile %}
+    <section><h2>{{ 'Про майстра' if profile else 'Про заклад' }}</h2>
+      {% if profile %}<p translate="no">{{ profile.role }} · <a href="{{ shop_url }}">{{ business.name }}</a></p>{% endif %}
+      {% if listing.description and not profile %}<p class="preserve" translate="no">{{ listing.description }}</p>{% endif %}
+    </section>
     {% endif %}
-  </section>
-  {% endif %}
+    {% if team and not profile %}
+    <section><h2>Майстри</h2><ul class="shop-team">
+      {% for person in team %}
+      {% set master_url = shop_url ~ '/master/' ~ person.id %}
+      <li><a href="{{ master_url }}?day={{ day }}">
+        {% if person.id in portraits %}<img src="{{ master_url }}/photo" alt="" width="50" height="50" loading="lazy">{% endif %}
+        <span><strong translate="no">{{ person.name }}</strong>{% if person.role %}<small translate="no">{{ person.role }}</small>{% endif %}</span><span aria-hidden="true">↗</span>
+      </a></li>
+      {% endfor %}
+    </ul></section>
+    {% endif %}
+    <section><h2>Графік роботи</h2>
+      <div class="shop-today"><span>Сьогодні</span>{% if today.weekday()|string in listing.open_days %}<strong>{{ listing.opens }}–{{ listing.closes }}</strong>{% else %}<strong>Зачинено</strong>{% endif %}</div>
+      <details class="shop-hours"><summary>Показати весь тиждень</summary>
+        <dl>{% for label in weekdays %}<div><dt>{{ label }}</dt><dd>{% if loop.index0|string in listing.open_days %}{{ listing.opens }}–{{ listing.closes }}{% else %}Зачинено{% endif %}</dd></div>{% endfor %}</dl>
+      </details>
+      <p translate="no">{{ listing.city }}, {{ listing.address }}</p>
+    </section>
+  </aside>
 </div>
+{% endif %}
 {% endblock %}

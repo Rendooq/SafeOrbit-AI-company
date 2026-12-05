@@ -1,0 +1,17 @@
+Object.assign(window.SafeOrbitLocaleCatalog ||= {}, {
+  "← До закладу": {"en":"← Back to business","ru":"← К заведению","pl":"← Do salonu","zh":"← 返回商家"},
+  "Попередні дати": {"en":"Previous dates","ru":"Предыдущие даты","pl":"Poprzednie daty","zh":"上一个日期区间"},
+  "Наступні дати": {"en":"Next dates","ru":"Следующие даты","pl":"Następne daty","zh":"下一个日期区间"},
+  "Про майстра": {"en":"About the specialist","ru":"О мастере","pl":"O specjaliście","zh":"关于技师"},
+  "Про заклад": {"en":"About the business","ru":"О заведении","pl":"O salonie","zh":"关于商家"},
+  "Показати весь тиждень": {"en":"Show the full week","ru":"Показать всю неделю","pl":"Pokaż cały tydzień","zh":"查看整周"},
+  "Онлайн-замовлення": {"en":"Online order","ru":"Онлайн-заказ","pl":"Zamówienie online","zh":"在线下单"},
+  "На цей день вільного часу немає. Оберіть іншу дату.": {"en":"No times available on this day. Choose another date.","ru":"На этот день свободного времени нет. Выберите другую дату.","pl":"Brak wolnych terminów w tym dniu. Wybierz inną datę.","zh":"当天没有空闲时段，请选择其他日期。"},
+  "Бронювання для вашого номера тимчасово недоступне.": {"en":"Booking is temporarily unavailable for your number.","ru":"Запись для вашего номера временно недоступна.","pl":"Rezerwacja dla Twojego numeru jest chwilowo niedostępna.","zh":"你的号码暂时无法预约。"},
+  "Ваш запис успішно створено!": {"en":"Your appointment is booked!","ru":"Вы записаны!","pl":"Wizyta została zarezerwowana!","zh":"预约成功！"},
+  "На жаль, цей час вже зайнятий. Оберіть інший.": {"en":"That time was just booked. Choose another time.","ru":"Это время уже занято. Выберите другое.","pl":"Ten termin został już zajęty. Wybierz inną godzinę.","zh":"该时段已被预约，请选择其他时间。"},
+  "Цей час вже минув. Оберіть інший.": {"en":"That time has passed. Choose another time.","ru":"Это время уже прошло. Выберите другое.","pl":"Ta godzina już minęła. Wybierz inną.","zh":"该时段已过，请选择其他时间。"},
+  "Ранок": {"en":"Morning","ru":"Утро","pl":"Rano","zh":"上午"},
+  "День": {"en":"Afternoon","ru":"День","pl":"Po południu","zh":"下午"},
+  "Вечір": {"en":"Evening","ru":"Вечер","pl":"Wieczór","zh":"晚上"},
+});

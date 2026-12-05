@@ -15,6 +15,13 @@
   margin: 0; padding: .8rem clamp(.8rem, 3.4vw, 1.6rem);
 }
 .visit-controls label, .visit-contacts label { flex: 1 1 150px; min-width: 0; }
+.visit-service-picker { display: grid; flex: 2 1 230px; gap: .6rem; min-width: 0; }
+.visit-service-row { display: flex; align-items: end; gap: .5rem; }
+.visit-remove, .visit-add { color: var(--platform-accent); background: transparent; }
+.visit-remove { flex: 0 0 42px; min-height: 42px; border: 1px solid var(--platform-border); border-radius: 9px; font-size: 1.3rem; }
+.visit-add { display: inline-flex; gap: .4rem; align-items: center; min-height: 42px; margin: .15rem clamp(.8rem, 3.4vw, 1.6rem); padding: .2rem .4rem; border: 0; font-weight: 720; text-align: start; }
+.visit-add:disabled { color: var(--platform-dim); opacity: .62; cursor: default; }
+.visit-fixed-services { flex: 1 1 180px; }
 .visit-dates, .visit-slots { padding: .75rem clamp(.8rem, 3.4vw, 1.6rem); }
 .visit-dates { border-block: 1px solid var(--platform-border); background: var(--platform-bg); }
 .visit-dates h2 { margin: 0 0 .6rem; font-size: 1.05rem; text-transform: capitalize; }
@@ -29,6 +36,7 @@
 .visit-date small { color: var(--platform-dim); font-size: .71rem; }
 .visit-date.is-selected, .visit-time input:checked + span { background: var(--platform-accent); border-color: var(--platform-accent); color: var(--platform-panel); }
 .visit-date.is-selected small { color: inherit; }
+.visit-date:disabled { background: var(--platform-bg); border-color: var(--platform-border); color: var(--platform-dim); opacity: .58; cursor: default; }
 .visit-slots, .visit-contacts { min-width: 0; margin: .55rem 0 0; border: 0; }
 .visit-slots legend, .visit-contacts legend { padding: 0; font-weight: 780; }
 .visit-periods { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 4px; max-width: 365px; margin-bottom: .65rem; padding: 4px; border-radius: 9px; background: var(--platform-bg); }
@@ -55,6 +63,7 @@
   border-radius: 0 0 18px 18px; padding: .7rem clamp(.8rem, 3.4vw, 1.6rem);
 }
 .platform .visit-footer > .platform-button { width: 100%; }
+.platform .visit-footer > .platform-button:disabled { background: var(--platform-bg); border-color: var(--platform-border); color: var(--platform-dim); cursor: default; }
 .visit-footer strong { font-size: 1.25rem; }
 .visit-notice { margin: .7rem clamp(.8rem, 3.4vw, 1.6rem); padding: .75rem; border-radius: 9px; background: var(--platform-tint); }
 .visit-notice h2 { font-size: 1.1rem; margin: 0; }

@@ -1,32 +1,42 @@
 (() => {
   const flow = document.querySelector("[data-booking-flow]");
   if (!flow) return;
+
+  const find = (selector) => flow.querySelector(selector);
   const translate = (text) => window.SafeOrbitI18N?.translate(text) ?? text;
-  const rail = flow.querySelector("[data-date-rail]");
+  const rail = find("[data-date-rail]");
   const dateItems = [...flow.querySelectorAll("[data-date]")];
   const arrows = [...flow.querySelectorAll("[data-date-scroll]")];
-  const month = flow.querySelector("[data-booking-month]");
-  const widget = flow.dataset.mode !== "market";
-  const form = flow.querySelector(widget ? "#bookingForm" : ".visit-confirm");
-  const grid = flow.querySelector("[data-time-grid]");
+  const month = find("[data-booking-month]");
+  const market = flow.dataset.mode === "market";
+  const retail = flow.dataset.mode === "retail";
+  const form = find(market ? ".visit-confirm" : "#bookingForm");
+  const login = find("[data-login-form]");
+  const grid = find("[data-time-grid]");
   const periods = [...flow.querySelectorAll("[data-period]")];
-  const status = flow.querySelector("[data-time-status]");
-  const service = widget ? form?.elements.service : null;
-  const master = form?.elements.master_id;
-  const date = form?.elements.date;
-  const contacts = flow.querySelector("[data-contacts]");
-  const nextButton = flow.querySelector("[data-continue]");
+  const status = find("[data-time-status]");
+  const serviceList = find("[data-service-list]");
+  const template = find("[data-service-template]");
+  const add = find("[data-add-service]");
+  const fixedIds = find("[data-fixed-ids]");
+  const master = find("[data-booking-master]");
+  const day = find("[data-booking-day]");
+  const contacts = find("[data-contacts]");
+  const next = find("[data-continue]");
   const submit = form?.querySelector('button[type="submit"]');
   const voucher = form?.elements.voucher_id;
-  const summary = flow.querySelector("[data-summary]");
-  const duration = flow.querySelector("[data-summary-duration]");
-  const summaryTime = flow.querySelector("[data-summary-time]");
-  const summaryPrice = flow.querySelector("[data-summary-price]");
-  const summaryName = flow.querySelector("[data-summary-name]");
-  const summaryMaster = flow.querySelector("[data-summary-master]");
-  const footerPrice = flow.querySelector("[data-footer-price]");
-  const total = flow.querySelector("[data-total]");
+  const summary = find("[data-summary]");
+  const summaryDuration = find("[data-summary-duration]");
+  const summaryTime = find("[data-summary-time]");
+  const summaryPrice = find("[data-summary-price]");
+  const summaryName = find("[data-summary-name]");
+  const summaryMaster = find("[data-summary-master]");
+  const footerPrice = find("[data-footer-price]");
+  const total = find("[data-total]");
+  const fixedDuration = fixedIds ? Number(summaryDuration.textContent) : null;
   let request;
+  let timeMessage = "";
+  let isLoading = false;
 
   function formatDate(value, options) {
     return new Intl.DateTimeFormat(document.documentElement.lang || "uk", options).format(new Date(value + "T12:00:00"));
@@ -60,36 +70,80 @@
     }
     rail.addEventListener("scroll", updateMonth, {passive: true});
     window.addEventListener("resize", updateMonth);
-    window.addEventListener("safeorbit:language-changed", updateDates);
     updateDates();
   }
 
-  const rows = () => [...(grid?.querySelectorAll(".visit-time") || [])];
-  const chosenTime = () => grid?.querySelector("input:checked")?.value || "";
+  const messages = {
+    success: "Ваш запис успішно створено!",
+    taken: "На жаль, цей час вже зайнятий. Оберіть інший.",
+    past_time: "Цей час вже минув. Оберіть інший.",
+    blocked: "Бронювання для вашого номера тимчасово недоступне.",
+  };
+  const msg = messages[new URLSearchParams(location.search).get("msg")];
+  if (msg) {
+    const notice = find("[data-booking-notice]");
+    notice.hidden = false;
+    notice.textContent = translate(msg);
+  }
+  if (!form) return;
+
+  const selects = () => [...flow.querySelectorAll("[data-booking-service]")];
+  const options = () => selects().map((select) => select.selectedOptions[0]).filter((option) => option?.value);
+  const serviceIds = () => fixedIds?.value.split(",") ?? options().map((option) => option.value);
+  const rows = () => [...grid.querySelectorAll(".visit-time")];
+  const chosenTime = () => grid.querySelector("input:checked")?.value || "";
   const periodOf = (time) => Number(time.slice(0, 2)) < 12 ? "morning" : Number(time.slice(0, 2)) < 17 ? "afternoon" : "evening";
+  const money = (value) => new Intl.NumberFormat(document.documentElement.lang || "uk", {maximumFractionDigits: 2}).format(value);
+
+  function updateMaster(ids) {
+    if (!master?.options) return;
+    for (const option of master.options) {
+      const offered = (option.dataset.services || "").split(",");
+      option.disabled = Boolean(option.value) && !ids.every((id) => offered.includes(id));
+    }
+    if (master.selectedOptions[0]?.disabled) master.value = "";
+  }
 
   function updateSummary() {
-    if (!summary) return;
-    if (service) {
-      const option = service.selectedOptions[0];
-      summary.hidden = !service.value;
-      total.hidden = !service.value;
-      summaryName.textContent = service.value;
-      summaryPrice.textContent = option.dataset.price || "";
-      duration.textContent = option.dataset.duration || "";
-      if (summaryMaster) summaryMaster.textContent = master?.value ? master.selectedOptions[0].textContent : translate("Будь-який майстер");
+    const selected = options();
+    const length = fixedDuration ?? selected.reduce((minutes, option) => minutes + Number(option.dataset.duration), 0);
+    const start = chosenTime();
+    if (!fixedIds) {
+      summary.hidden = !selected.length;
+      total.hidden = !selected.length;
+      summaryName.textContent = selected.map((option) => option.textContent).join(" + ");
+      const cents = selected.reduce((sum, option) => sum + Math.round(Number(option.dataset.price) * 100), 0);
+      summaryPrice.textContent = money(cents / 100);
+      summaryDuration.textContent = length;
     }
-    const selected = chosenTime();
-    if (selected) {
-      const [hour, minute] = selected.split(":").map(Number);
-      const end = hour * 60 + minute + Number(duration.textContent || 0);
-      summaryTime.textContent = selected + " – " + String(Math.floor(end / 60) % 24).padStart(2, "0") + ":" + String(end % 60).padStart(2, "0");
+    if (summaryMaster && master?.options) {
+      summaryMaster.textContent = master.value ? master.selectedOptions[0].textContent : translate("Будь-який майстер");
+    }
+    if (start) {
+      const [hour, minute] = start.split(":").map(Number);
+      const end = hour * 60 + minute + length;
+      summaryTime.textContent = start + " – " + String(Math.floor(end / 60) % 24).padStart(2, "0") + ":" + String(end % 60).padStart(2, "0");
     } else {
       summaryTime.textContent = "";
     }
-    footerPrice.textContent = voucher?.selectedOptions[0]?.dataset.cost || summaryPrice.textContent;
-    if (nextButton) nextButton.disabled = !selected;
-    if (widget && submit) submit.disabled = !selected || Boolean(contacts?.disabled);
+    const discounted = voucher?.selectedOptions[0]?.dataset.cost;
+    footerPrice.textContent = discounted === undefined ? summaryPrice.textContent : money(Number(discounted));
+    if (next) next.disabled = !start || isLoading;
+    submit.disabled = !start || isLoading || Boolean(contacts?.disabled);
+  }
+
+  function updateChoices() {
+    const ids = serviceIds();
+    for (const select of selects()) {
+      for (const option of select.options) {
+        option.disabled = !!option.value && option.value !== select.value && ids.includes(option.value);
+      }
+    }
+    if (add) {
+      add.disabled = !ids.length || ids.length !== selects().length || ids.length >= 20
+        || [...selects()[0].options].filter((option) => option.value).length <= ids.length;
+    }
+    if (!retail) updateMaster(ids);
   }
 
   function showPeriod(period) {
@@ -103,53 +157,27 @@
   }
 
   function updatePeriods(message = "") {
-    if (!grid) return;
-    const results = rows();
-    const available = new Set(results.map((row) => periodOf(row.querySelector("input").value)));
+    const available = new Set(rows().map((row) => periodOf(row.querySelector("input").value)));
     for (const button of periods) button.disabled = !available.has(button.dataset.period);
-    flow.querySelector("[data-periods]").hidden = !results.length;
+    find("[data-periods]").hidden = !available.size;
+    timeMessage = message;
     status.hidden = !message;
     status.textContent = translate(message);
     const selected = chosenTime();
     showPeriod(selected ? periodOf(selected) : available.values().next().value);
   }
-  for (const button of periods) button.addEventListener("click", () => showPeriod(button.dataset.period));
-  form?.addEventListener("change", updateSummary);
-  if (!widget) {
-    const login = flow.querySelector("[data-login-form]");
-    login?.addEventListener("submit", () => {
-      const destination = new URL(login.elements.next.value, location.origin);
-      destination.searchParams.set("hour", chosenTime());
-      login.elements.next.value = destination.pathname + destination.search + destination.hash;
-    });
-    updatePeriods();
-    return;
-  }
 
-  const messages = {
-    success: "Ваш запис успішно створено!",
-    taken: "На жаль, цей час вже зайнятий. Оберіть інший.",
-    past_time: "Цей час вже минув. Оберіть інший.",
-    blocked: "Бронювання для вашого номера тимчасово недоступне.",
-  };
-  const msg = messages[new URLSearchParams(location.search).get("msg")];
-  if (msg) {
-    const notice = flow.querySelector("[data-booking-notice]");
-    notice.hidden = false;
-    notice.textContent = translate(msg);
-  }
-  if (!service) return;
-
-  function renderTimes(times, message) {
+  function renderTimes(times, message, preferred = "") {
     const fragment = document.createDocumentFragment();
     for (const time of times) {
       const label = document.createElement("label");
       label.className = "visit-time";
       const choice = document.createElement("input");
       choice.type = "radio";
-      choice.name = "time";
+      choice.name = market ? "hour" : "time";
       choice.value = time;
       choice.required = true;
+      choice.checked = time === preferred;
       const text = document.createElement("span");
       text.textContent = time;
       label.append(choice, text);
@@ -159,54 +187,141 @@
     updatePeriods(message);
   }
 
-  async function loadTimes() {
+  function enableDates(open) {
+    const available = new Set(open);
+    for (const item of dateItems) item.disabled = !available.has(item.dataset.date);
+  }
+
+  function updateWallet(items, preferred) {
+    if (!voucher) return;
+    voucher.replaceChildren(voucher.options[0]);
+    for (const item of items) {
+      const option = new Option(item.title + " · " + money(item.price) + " " + translate("грн"), item.id);
+      option.dataset.cost = item.price;
+      voucher.add(option);
+    }
+    if (items.some((item) => String(item.id) === preferred)) voucher.value = preferred;
+    voucher.closest("[data-wallet]").hidden = !items.length;
+  }
+
+  function syncForm() {
+    const postDate = find("[data-post-date]");
+    const postServices = find("[data-post-services]");
+    const postMaster = find("[data-post-master]");
+    if (postDate) postDate.value = day.value;
+    if (postServices) postServices.value = serviceIds().join(",");
+    if (postMaster) postMaster.value = master?.value || "0";
+    if (login) {
+      const query = new URLSearchParams({
+        book: "1", service_ids: serviceIds().join(","), master_id: master?.value || "0",
+        day: day.value, hour: chosenTime(),
+      });
+      login.elements.next.value = flow.dataset.bookingPath + "?" + query;
+    }
+  }
+
+  async function loadTimes({preserve = false} = {}) {
     request?.abort();
+    const preferred = preserve ? chosenTime() : "";
+    const voucherId = voucher?.value;
     if (contacts) {
       contacts.hidden = contacts.disabled = true;
-      nextButton.hidden = false;
+      next.hidden = false;
       submit.hidden = true;
     }
-    if (!service.value) {
+    updateChoices();
+    syncForm();
+    updateWallet([], "");
+    enableDates([]);
+    if (find("[data-await-selection]")) find("[data-await-selection]").hidden = false;
+    const ids = serviceIds();
+    if (!ids.length || (!fixedIds && ids.length !== selects().length)) {
+      isLoading = false;
       renderTimes([], "Спочатку оберіть послугу");
       return;
     }
-    if (flow.dataset.mode === "retail") {
+    if (!fixedIds && options().reduce((sum, item) => sum + Number(item.dataset.duration), 0) > 720) {
+      isLoading = false;
+      renderTimes([], "Оберіть коротший набір послуг.");
+      return;
+    }
+    if (retail) {
       const times = Array.from({length: 22}, (_, index) => String(9 + Math.floor(index / 2)).padStart(2, "0") + (index % 2 ? ":30" : ":00"));
-      renderTimes(times);
+      isLoading = false;
+      enableDates(dateItems.map((item) => item.dataset.date));
+      renderTimes(times, "", preferred);
       return;
     }
     const active = new AbortController();
     request = active;
-    const query = new URLSearchParams({day: date.value, service: service.value});
+    isLoading = true;
+    const query = new URLSearchParams({day: day.value, service_ids: ids.join(",")});
     if (master?.value) query.set("master_id", master.value);
     renderTimes([], "Перевіряємо вільний час…");
     try {
-      const res = await fetch(flow.dataset.slotsUrl + "?" + query, {signal: active.signal});
-      if (!res.ok) throw new Error("Availability request failed");
-      const {times} = await res.json();
-      if (!active.signal.aborted) renderTimes(times, times.length ? "" : "На цей день вільного часу немає. Оберіть іншу дату.");
+      const response = await fetch(flow.dataset.slotsUrl + "?" + query, {signal: active.signal, cache: "no-store"});
+      if (!response.ok) throw new Error("Availability request failed");
+      const {times, dates, wallet = []} = await response.json();
+      if (active.signal.aborted) return;
+      isLoading = false;
+      enableDates(dates);
+      updateWallet(wallet, voucherId);
+      const message = dates.length
+        ? "На цей день вільного часу немає. Оберіть іншу дату."
+        : "Для обраних послуг немає вільних дат. Змініть послуги або майстра.";
+      renderTimes(times, times.length ? "" : message, preferred);
     } catch {
-      if (!active.signal.aborted) renderTimes([], "Не вдалося перевірити час. Оберіть дату ще раз.");
+      if (active.signal.aborted) return;
+      isLoading = false;
+      renderTimes([], "Не вдалося перевірити час. Змініть вибір або оновіть сторінку.");
     }
   }
 
+  for (const button of periods) button.addEventListener("click", () => showPeriod(button.dataset.period));
+  grid.addEventListener("change", updateSummary);
+  voucher?.addEventListener("change", updateSummary);
+  master?.addEventListener("change", () => loadTimes());
+  serviceList?.addEventListener("change", () => loadTimes());
+  serviceList?.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-remove-service]");
+    if (!button) return;
+    button.closest("[data-service-row]").remove();
+    add.focus();
+    loadTimes();
+  });
+  add?.addEventListener("click", () => {
+    serviceList.append(template.content.cloneNode(true));
+    loadTimes();
+    selects().at(-1).focus();
+  });
   for (const item of dateItems) item.addEventListener("click", () => {
-    date.value = item.dataset.date;
+    day.value = item.dataset.date;
     for (const other of dateItems) {
       other.classList.toggle("is-selected", other === item);
       other.setAttribute("aria-pressed", String(other === item));
     }
     loadTimes();
   });
-  service.addEventListener("change", loadTimes);
-  master?.addEventListener("change", loadTimes);
-  nextButton?.addEventListener("click", () => {
+  next?.addEventListener("click", () => {
     if (!chosenTime()) return;
     contacts.hidden = contacts.disabled = false;
-    nextButton.hidden = true;
+    next.hidden = true;
     submit.hidden = false;
     updateSummary();
     contacts.querySelector("input").focus();
   });
-  loadTimes();
+  form.addEventListener("submit", (event) => {
+    if (!chosenTime() || isLoading) {
+      event.preventDefault();
+      return;
+    }
+    syncForm();
+    if (login) grid.querySelector("input:checked").disabled = true;
+  });
+  window.addEventListener("safeorbit:language-changed", () => {
+    updateDates();
+    status.textContent = translate(timeMessage);
+    updateSummary();
+  });
+  loadTimes({preserve: true});
 })();

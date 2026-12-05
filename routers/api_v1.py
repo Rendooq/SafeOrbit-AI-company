@@ -352,17 +352,21 @@ async def update_appointment(
             raise APIError(code="invalid_appointment", message=f"{field} cannot be null")
     if "appointment_time" in update_data:
         update_data["appointment_time"] = local_time(update_data["appointment_time"])
+    service_changed = update_data.get("service_type", appointment.service_type) != appointment.service_type
+    booked_duration = None if service_changed else appointment.booked_duration
     if update_data.keys() & {"appointment_time", "master_id", "service_type", "status"}:
         next_status = update_data.get("status", appointment.status)
         if next_status in {"confirmed", "pending"} and await conflicts(
             db, business_id, update_data.get("appointment_time", appointment.appointment_time),
             update_data.get("master_id", appointment.master_id), update_data.get("service_type", appointment.service_type),
-            exclude=appointment.id, published_only=True,
+            exclude=appointment.id, duration=booked_duration, published_only=not booked_duration,
         ):
             raise APIError(code="appointment_conflict", message="That time is already booked.", status_code=409)
 
     for field, value in update_data.items():
         setattr(appointment, field, value)
+    if service_changed:
+        appointment.booked_duration = appointment.booked_service_ids = None
     
     await db.commit()
     await db.refresh(appointment)

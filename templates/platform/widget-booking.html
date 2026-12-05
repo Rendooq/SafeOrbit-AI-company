@@ -1,13 +1,13 @@
 {% extends "platform/base.html" %}
-{% from "platform/booking-controls.html" import date_rail, slots_rail, summary %}
+{% from "platform/booking-controls.html" import date_rail, slots_rail, summary, service_picker, add_service, master_options %}
 {% block title %}{{ heading }} · SafeOrbit{% endblock %}
 {% block meta %}{% if demo %}<meta name="robots" content="noindex">{% endif %}{% endblock %}
 {% block links %}{% if demo %}<a href="{{ calendar_url }}">Календар демо</a>{% else %}<a href="/maistry">Знайти майстра</a>{% endif %}{% endblock %}
 {% block styles %}
-<link rel="stylesheet" href="/static/v2/booking-flow.css?v=1">
-<script src="/static/v2/booking-flow.js?v=1" defer></script>
+<link rel="stylesheet" href="/static/v2/booking-flow.css?v=2">
+<script src="/static/v2/booking-flow.js?v=2" defer></script>
 {% endblock %}
-{% block locale_assets %}<script defer src="/static/locales/widget.js?v=demo-funnel"></script><script defer src="/static/locales/booking-flow.js?v=1"></script>{% endblock %}
+{% block locale_assets %}<script defer src="/static/locales/widget.js?v=demo-funnel"></script><script defer src="/static/locales/booking-flow.js?v=2"></script>{% endblock %}
 {% block surface %}shop-profile booking-surface{% endblock %}
 {% block content %}
 <section class="visit-flow" data-booking-flow data-mode="{{ 'retail' if retail else 'widget' }}" data-slots-url="{{ slots_url }}" aria-labelledby="widget-title">
@@ -26,13 +26,15 @@
   {% if services %}
   <form method="post" action="{{ action }}" id="bookingForm">
     <div class="visit-controls">
-      <label><span>{{ booking_labels.service_single }}</span><select name="service" required><option value="" selected>Оберіть послугу</option>{% for service in services %}<option value="{{ service.name }}" data-price="{{ '%g'|format(service.price) }}" data-duration="{{ service.duration }}" translate="no">{{ service.name }}</option>{% endfor %}</select></label>
-      {% if masters and not retail %}<label><span>{{ booking_labels.master_single }}</span><select name="master_id"><option value="">Будь-який майстер</option>{% for master in masters %}<option value="{{ master.id }}" translate="no">{{ master.name }}</option>{% endfor %}</select></label>{% endif %}
+      {{ service_picker(services, selected, retail, booking_labels.service_single) }}
+      {% if masters and not retail %}<label><span>{{ booking_labels.master_single }}</span><select name="master_id" data-booking-master>{{ master_options(masters, mapping, chosen_master) }}</select></label>{% endif %}
     </div>
-    <input type="hidden" name="date" id="selectedDate" value="{{ day }}">
+    <input type="hidden" name="date" data-booking-day data-post-date value="{{ day }}">
+    {% if not retail %}<input type="hidden" name="service_ids" data-post-services>{% endif %}
     {{ date_rail(date_rows, day) }}
     {{ slots_rail([], 'time') }}
     {{ summary(master='Будь-який майстер' if not retail else '') }}
+    {{ add_service(services, retail) }}
     {% if not demo %}
     <fieldset class="visit-contacts" data-contacts hidden disabled>
       <legend>Ваші контакти</legend>
@@ -43,7 +45,7 @@
     {% endif %}
     <footer class="visit-footer"><div data-total hidden><span>Разом</span> <strong><span data-footer-price></span> <span>грн</span></strong></div>
       {% if not demo %}<button class="platform-button" type="button" data-continue disabled>Далі</button>{% endif %}
-      <button class="platform-button" type="submit" {% if not demo %}hidden{% endif %} disabled>{{ 'Підтвердити замовлення' if retail else 'Підтвердити запис' }}</button>
+      <button class="platform-button" type="submit" {% if not demo %}hidden{% endif %} disabled>{{ 'Оформити замовлення' if retail else 'Забронювати' }}</button>
     </footer>
   </form>
   {% else %}<p class="visit-notice">Онлайн-запис тимчасово недоступний.</p>{% endif %}

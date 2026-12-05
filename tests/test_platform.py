@@ -49,6 +49,7 @@ async def test_app():
                     "routers.auth.registration_limiter": AttemptLimiter(limit=6, window=300),
                     "routers.marketplace.LOGIN_LIMIT": AttemptLimiter(limit=12, window=300),
                     "routers.marketplace.SIGNUP_LIMIT": AttemptLimiter(limit=8, window=600),
+                    "routers.marketplace.BOOK_LIMIT": AttemptLimiter(limit=12, window=120),
                     "services.phone_auth.PER_ADDRESS": AttemptLimiter(limit=20, window=600),
                     "services.phone_auth.PER_NUMBER": AttemptLimiter(limit=6, window=600),
                 }

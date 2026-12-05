@@ -364,7 +364,7 @@ async def owner_dash(request: Request, user: User = Depends(get_current_user), d
                             
                             <div class="col-lg-4 col-md-6 min-w-0"><label class="form-label text-white-50 small fw-bold mb-2 break-words">ДАТА</label><input name="date" type="date" class="glass-input break-words overflow-hidden min-w-0" required></div>
                             <div class="col-lg-4 col-md-6 min-w-0"><label class="form-label text-white-50 small fw-bold mb-2 break-words">ЧАС</label><input name="time" type="time" class="glass-input break-words overflow-hidden min-w-0" required></div>
-                            <div class="col-lg-4 col-md-12 d-flex align-items-end min-w-0"><button class="btn-primary-glow w-100 py-3 break-words overflow-hidden min-w-0"><i class="fas fa-check me-2"></i>Підтвердити запис</button></div>
+                            <div class="col-lg-4 col-md-12 d-flex align-items-end min-w-0"><button class="btn-primary-glow w-100 py-3 break-words overflow-hidden min-w-0"><i class="fas fa-check me-2"></i>Забронювати</button></div>
                         </form>
                     </div>
                 </div>
@@ -1031,7 +1031,7 @@ async def api_update_appt_time(id: int = Form(...), date: str = Form(...), time:
         try:
             selected_time = datetime.strptime(f"{date} {time}", "%Y-%m-%d %H:%M")
             if await conflicts(db, user.business_id, selected_time, appt.master_id, appt.service_type,
-                               exclude=appt.id, published_only=True):
+                               exclude=appt.id, duration=appt.booked_duration, published_only=not appt.booked_duration):
                 return {"ok": False, "error": "Цей час уже зайнятий."}
             appt.appointment_time = selected_time
             await db.commit()
@@ -1079,7 +1079,8 @@ async def update_appointment(
         except ValueError:
             return RedirectResponse("/admin?error=fields", status_code=303)
         if status in {"confirmed", "pending"} and await conflicts(db, user.business_id, selected_time, parsed_master_id,
-                                                                   app.service_type, exclude=app.id, published_only=True):
+                                                                   app.service_type, exclude=app.id, duration=app.booked_duration,
+                                                                   published_only=not app.booked_duration):
             return RedirectResponse("/admin?error=taken", status_code=303)
         app.appointment_time = selected_time
         app.cost, app.master_id, app.delivery_address = parsed_cost, parsed_master_id, delivery_address
@@ -1198,7 +1199,7 @@ async def get_calendar_events(user: User = Depends(get_current_user), db: AsyncS
     
     events = []
     for a in appts:
-        end_time = a.appointment_time + timedelta(minutes=90)
+        end_time = a.appointment_time + timedelta(minutes=a.booked_duration or 90)
         color = "#10b981" if a.status == 'completed' else "#4f46e5"
         title = f"{(a.customer.name if a.customer else None) or 'Клієнт'} ({a.service_type})"
         

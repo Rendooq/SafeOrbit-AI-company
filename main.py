@@ -365,6 +365,10 @@ async def startup():
                 if "appointments" not in existing:
                     return
                 columns = {column["name"] for column in inspector.get_columns("appointments")}
+                if "booked_service_ids" not in columns:
+                    connection.execute(text("ALTER TABLE appointments ADD COLUMN booked_service_ids JSON"))
+                if "booked_duration" not in columns:
+                    connection.execute(text("ALTER TABLE appointments ADD COLUMN booked_duration INTEGER"))
                 if "created_at" not in columns:
                     connection.execute(text("ALTER TABLE appointments ADD COLUMN created_at TIMESTAMP"))
                     # Unknown historical creation times must not trigger new-record notifications.

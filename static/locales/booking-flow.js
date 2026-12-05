@@ -14,4 +14,13 @@ Object.assign(window.SafeOrbitLocaleCatalog ||= {}, {
   "Ранок": {"en":"Morning","ru":"Утро","pl":"Rano","zh":"上午"},
   "День": {"en":"Afternoon","ru":"День","pl":"Po południu","zh":"下午"},
   "Вечір": {"en":"Evening","ru":"Вечер","pl":"Wieczór","zh":"晚上"},
+  "Додати ще послугу": {"en":"Add another service","ru":"Добавить ещё услугу","pl":"Dodaj kolejną usługę","zh":"添加另一项服务"},
+  "Видалити послугу": {"en":"Remove service","ru":"Удалить услугу","pl":"Usuń usługę","zh":"移除服务"},
+  "Забронювати": {"en":"Book","ru":"Забронировать","pl":"Zarezerwuj","zh":"预约"},
+  "Увійти та забронювати": {"en":"Sign in and book","ru":"Войти и забронировать","pl":"Zaloguj się i zarezerwuj","zh":"登录并预约"},
+  "Перенести бронювання": {"en":"Reschedule booking","ru":"Перенести бронирование","pl":"Przełóż rezerwację","zh":"更改预约时间"},
+  "Оформити замовлення": {"en":"Place order","ru":"Оформить заказ","pl":"Złóż zamówienie","zh":"提交订单"},
+  "Оберіть коротший набір послуг.": {"en":"Choose a shorter combination of services.","ru":"Выберите набор услуг с меньшей длительностью.","pl":"Wybierz krótszy zestaw usług.","zh":"请选择耗时更短的服务组合。"},
+  "Для обраних послуг немає вільних дат. Змініть послуги або майстра.": {"en":"No dates are available for these services. Change the services or specialist.","ru":"Для выбранных услуг нет свободных дат. Измените услуги или выберите другого мастера.","pl":"Brak wolnych terminów dla tych usług. Zmień usługi lub wybierz innego specjalistę.","zh":"所选服务没有可预约日期。请更换服务或技师。"},
+  "Не вдалося перевірити час. Змініть вибір або оновіть сторінку.": {"en":"Could not check availability. Change your selection or refresh the page.","ru":"Не удалось проверить время. Измените выбор или обновите страницу.","pl":"Nie udało się sprawdzić dostępności. Zmień wybór lub odśwież stronę.","zh":"无法查询可用时间。请更改选择或刷新页面。"},
 });

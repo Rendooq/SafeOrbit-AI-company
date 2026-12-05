@@ -1,20 +1,45 @@
-{% macro date_rail(dates, day, links=false) %}
+{% macro date_rail(dates, day, available=none) %}
 <div class="visit-dates">
   <h2 data-booking-month translate="no"></h2>
   <div class="visit-date-controls">
     <button class="visit-arrow" type="button" data-date-scroll="-1" aria-label="Попередні дати" hidden>‹</button>
     <div class="visit-date-rail" data-date-rail>
-      {% for date, url in dates %}
+      {% for date in dates %}
       {% set active = date.isoformat() == day %}
-      {% if links %}<a href="{{ url }}" class="visit-date{% if active %} is-selected{% endif %}" data-date="{{ date.isoformat() }}"{% if active %} aria-current="date"{% endif %} aria-label="{{ date.strftime('%d.%m.%Y') }}">
-      {% else %}<button type="button" class="visit-date{% if active %} is-selected{% endif %}" data-date="{{ date.isoformat() }}" aria-pressed="{{ 'true' if active else 'false' }}" aria-label="{{ date.strftime('%d.%m.%Y') }}">{% endif %}
+      <button type="button" class="visit-date{% if active %} is-selected{% endif %}" data-date="{{ date.isoformat() }}" aria-pressed="{{ 'true' if active else 'false' }}" aria-label="{{ date.strftime('%d.%m.%Y') }}"{% if available is none or date.isoformat() not in available %} disabled{% endif %}>
         <small data-weekday translate="no">{{ date.strftime('%d.%m') }}</small><strong>{{ date.day }}</strong>
-      {% if links %}</a>{% else %}</button>{% endif %}
+      </button>
       {% endfor %}
     </div>
     <button class="visit-arrow" type="button" data-date-scroll="1" aria-label="Наступні дати" hidden>›</button>
   </div>
 </div>
+{% endmacro %}
+{% macro service_row(services, chosen=0, removable=false, retail=false, label='Послуга') %}
+<div class="visit-service-row" data-service-row>
+  <label><span>{{ label }}</span><select data-booking-service {% if retail %}name="service"{% endif %} required>
+    <option value="">Оберіть послугу</option>
+    {% for item in services %}<option value="{{ item.name if retail else item.id }}" data-price="{{ item.price }}" data-duration="{{ item.duration }}" translate="no" {% if item.id == chosen %}selected{% endif %}>{{ item.name }}</option>{% endfor %}
+  </select></label>
+  {% if removable %}<button class="visit-remove" type="button" data-remove-service aria-label="Видалити послугу">×</button>{% endif %}
+</div>
+{% endmacro %}
+{% macro service_picker(services, selected=none, retail=false, label='Послуга') %}
+<div class="visit-service-picker" data-service-list>
+  {% if selected %}
+    {% for item in selected.services %}{{ service_row(services, item.id, not loop.first, retail, label) }}{% endfor %}
+  {% else %}{{ service_row(services, retail=retail, label=label) }}{% endif %}
+</div>
+{% if not retail and services|length > 1 %}
+<template data-service-template>{{ service_row(services, removable=true, label=label) }}</template>
+{% endif %}
+{% endmacro %}
+{% macro add_service(services, retail=false) %}
+{% if not retail and services|length > 1 %}<button class="visit-add" type="button" data-add-service disabled><span aria-hidden="true">＋</span> <span>Додати ще послугу</span></button>{% endif %}
+{% endmacro %}
+{% macro master_options(team, mapping, chosen=0) %}
+<option value="">Будь-який майстер</option>
+{% for person in team %}<option value="{{ person.id }}" data-services="{{ mapping[person.id]|join(',') }}" translate="no" {% if chosen == person.id %}selected{% endif %}>{{ person.name }}</option>{% endfor %}
 {% endmacro %}
 {% macro slots_rail(slots, field, chosen='') %}
 <fieldset class="visit-slots">

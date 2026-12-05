@@ -7,6 +7,7 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Integer,
+    JSON,
     Index,
     LargeBinary,
     Text,
@@ -256,6 +257,8 @@ class Appointment(Base):
     master_id: Mapped[Optional[int]] = mapped_column(ForeignKey("masters.id"))
     appointment_time: Mapped[datetime] = mapped_column(DateTime)
     service_type: Mapped[str] = mapped_column(Text)
+    booked_service_ids: Mapped[Optional[list[int]]] = mapped_column(JSON(none_as_null=True), nullable=True)
+    booked_duration: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     status: Mapped[str] = mapped_column(Text, default="confirmed")
     cost: Mapped[float] = mapped_column(Float, default=0.0)
     source: Mapped[str] = mapped_column(Text, default="manual")

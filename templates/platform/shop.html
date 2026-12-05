@@ -4,10 +4,10 @@
 {% block links %}<a href="/maistry">Знайти майстра</a><a href="/maistry/account">{{ 'Мої візити' if client else 'Увійти клієнтом' }}</a>{% endblock %}
 {% block styles %}
 <link rel="stylesheet" href="/static/v2/shop.css?v=service-list">
-<link rel="stylesheet" href="/static/v2/booking-flow.css?v=1">
-<script src="/static/v2/booking-flow.js?v=1" defer></script>
+<link rel="stylesheet" href="/static/v2/booking-flow.css?v=2">
+<script src="/static/v2/booking-flow.js?v=2" defer></script>
 {% endblock %}
-{% block locale_assets %}<script defer src="/static/locales/booking-flow.js?v=1"></script>{% endblock %}
+{% block locale_assets %}<script defer src="/static/locales/booking-flow.js?v=2"></script>{% endblock %}
 {% block surface %}shop-profile{% if show_booking %} booking-surface{% endif %}{% endblock %}
 {% block content %}
 {% set shop_url = '/maistry/zaklad/' ~ business.id %}

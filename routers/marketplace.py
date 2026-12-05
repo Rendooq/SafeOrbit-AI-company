@@ -176,8 +176,8 @@ async def change_favorite(business_id: int, request: Request, db: AsyncSession =
     return redirect(PREFIX + "?" + urlencode({field: value for field, value in filters.items() if value}) + f"#shop-{business_id}")
 
 
-async def shop_page(business_id, request, db, *, day="", service_id=0, master_id=0, visit_id=0, profile_id=0,
-                    error="", status=200, booking=False, hour=""):
+async def shop_page(business_id, request, db, *, day="", service_id=0, service_ids="", master_id=0, visit_id=0,
+                    profile_id=0, error="", status=200, booking=False, hour="", moving=None):
     business, listing = await get_listing(db, business_id)
     client = await current_client(request, db)
     services, full_team, mapping = await calendar.services_and_team(db, business_id)
@@ -190,21 +190,16 @@ async def shop_page(business_id, request, db, *, day="", service_id=0, master_id
 
     bookable = set().union(*(mapping[person.id] for person in team))
     offerings = [item for item in services if item.id in bookable]
-    selected = next((item for item in offerings if item.id == service_id), None)
-    if selected and not master_id:
-        eligible = [person for person in team if selected.id in mapping[person.id]]
-        if len(eligible) == 1:
-            master_id = eligible[0].id
-    specialist = next((m for m in team if m.id == master_id and selected and selected.id in mapping[m.id]), None)
+    selected = visit_selection(offerings, service_ids or service_id, moving)
+    specialist = next((m for m in team if m.id == master_id), None)
     today = calendar.now().date()
-    chosen_day = calendar.date_in_range(day) if day else today
-    slots, wallet = [], ()
-    if specialist and chosen_day:
-        busy = await calendar.occupied(db, business_id, chosen_day, [specialist.id], services, exclude=visit_id or None)
-        slots = calendar.free_slots(listing, specialist, selected, chosen_day, busy)
-        if client and not visit_id and selected.price > 0:
-            available = (await db.scalars(vouchers.available_vouchers(client.id, business_id, chosen_day))).all()
-            wallet = [(item, vouchers.net_price(selected.price, item)) for item in available]
+    chosen_day = (calendar.date_in_range(day) if day else today) or today
+    times, date_options, wallet = [], None, []
+    if selected:
+        eligible = eligible_team(team, mapping, selected, master_id)
+        slots, date_options = await catalog_slots(db, listing, eligible, selected, chosen_day, services, moving=moving)
+        times = sorted(slots)
+        wallet = await booking_wallet(db, client, business_id, chosen_day, selected, visit_id)
 
     review_scope = [Appointment.business_id == business.id, Appointment.status == "completed"]
     if profile:
@@ -222,43 +217,102 @@ async def shop_page(business_id, request, db, *, day="", service_id=0, master_id
         .where(MarketplacePhoto.business_id == business_id).order_by(MarketplacePhoto.id))).all()
     portraits = set((await db.scalars(select(MarketplaceMasterPhoto.master_id)
                     .where(MarketplaceMasterPhoto.master_id.in_([person.id for person in team])))).all())
-    booking_team = [m for m in team if mapping[m.id] and (not selected or selected.id in mapping[m.id])]
+    booking_team = [m for m in team if mapping[m.id]]
     booking_path = PREFIX + f"/zaklad/{business_id}"
     if visit_id:
         booking_path = PREFIX + f"/visits/{visit_id}/move"
     elif profile:
         booking_path += f"/master/{profile.id}"
-    times = [slot.strftime("%H:%M") for slot in slots]
-    show_booking = booking or bool(visit_id) or selected is not None
+    show_booking = booking or bool(visit_id) or selected is not None or bool(service_ids)
     valid_hour = hour if hour in times else ""
-    chosen_day = chosen_day or today
-    filters = {"book": 1, "service_id": service_id, "master_id": master_id}
-    dates = [
-        (date, booking_path + "?" + urlencode({**filters, "day": date.isoformat()}) + "#booking")
-        for date in (today + timedelta(days=offset) for offset in range(61))
-    ]
+    filters = {"book": 1, "service_ids": ",".join(map(str, selected.ids)) if selected else "", "master_id": master_id}
+    dates = [today + timedelta(days=offset) for offset in range(61)]
     query = urlencode({**filters, "day": chosen_day.isoformat(), "hour": valid_hour})
     favorite = bool(client and not show_booking and await db.get(MarketplaceFavorite, (client.id, business.id)))
     return shell("shop", status=status, error=error, client=client, business=business, listing=listing,
-                 services=offerings, team=team, booking_team=booking_team, selected=selected, profile=profile,
+                 services=offerings, team=team, booking_team=booking_team, selected=selected, profile=profile, mapping=mapping,
                  portraits=portraits, rating=rating, review_count=review_count, reviews=reviews, photos=photos,
                  wallet=wallet, day=chosen_day.isoformat(), dates=dates, chosen_hour=valid_hour, favorite=favorite,
+                 open_dates=date_options, fixed_selection=bool(moving),
                  weekdays=DAYS, show_booking=show_booking, specialist=specialist, today=today,
                  master_id=master_id, slots=times, visit_id=visit_id, booking_path=booking_path, back=booking_path + "?" + query)
 
 
 @router.get(PREFIX + "/zaklad/{business_id}")
 async def shop(business_id: int, request: Request, day: str = "", service_id: int = 0, master_id: int = 0,
-               book: bool = False, hour: str = "", db: AsyncSession = Depends(get_db)):
-    return await shop_page(business_id, request, db, day=day, service_id=service_id, master_id=master_id, booking=book, hour=hour)
+               book: bool = False, hour: str = "", service_ids: str = "", db: AsyncSession = Depends(get_db)):
+    return await shop_page(business_id, request, db, day=day, service_id=service_id, service_ids=service_ids,
+                           master_id=master_id, booking=book, hour=hour)
 
 
 @router.get(PREFIX + "/zaklad/{business_id}/master/{profile_id}")
 async def master_profile(business_id: int, profile_id: int, request: Request, day: str = "", service_id: int = 0,
-                         book: bool = False, hour: str = "", db: AsyncSession = Depends(get_db)):
+                         book: bool = False, hour: str = "", service_ids: str = "", db: AsyncSession = Depends(get_db)):
     if profile_id < 1:
         raise HTTPException(404)
-    return await shop_page(business_id, request, db, day=day, service_id=service_id, profile_id=profile_id, booking=book, hour=hour)
+    return await shop_page(business_id, request, db, day=day, service_id=service_id, service_ids=service_ids,
+                           profile_id=profile_id, booking=book, hour=hour)
+
+
+def visit_selection(services, values, moving=None):
+    if not moving:
+        return calendar.booking_selection(services, values)
+    if moving.booked_service_ids:
+        selection = calendar.booking_selection(services, ",".join(map(str, moving.booked_service_ids)))
+    else:
+        selection = calendar.booking_selection(services, moving.service_type, names=True)
+    if selection:
+        return calendar.BookingSelection(selection.services, moving.booked_duration or selection.duration, moving.cost)
+    return None
+
+
+def eligible_team(team, mapping, selection, master_id):
+    ids = set(selection.ids)
+    return [person for person in team if (not master_id or person.id == master_id) and ids <= mapping[person.id]]
+
+
+async def catalog_slots(db, listing, team, selection, day, services, *, moving=None, whole_range=True):
+    times, dates = await calendar.booking_availability(
+        db, listing.business_id, listing, team, selection, day, services,
+        days=61 if whole_range else 1, start_day=calendar.now().date() if whole_range else day,
+        exclude=moving.id if moving else None,
+    )
+    if moving:
+        expires = await db.scalar(select(MarketplaceVoucher.expires_on).where(MarketplaceVoucher.appointment_id == moving.id))
+        if expires:
+            dates = [value for value in dates if value <= expires.isoformat()]
+            if day > expires:
+                times = {}
+    return times, dates
+
+
+async def booking_wallet(db, client, business_id, day, selection, visit_id):
+    if not client or visit_id or selection.price <= 0:
+        return []
+    available = (await db.scalars(vouchers.available_vouchers(client.id, business_id, day))).all()
+    return [(item, vouchers.net_price(selection.price, item)) for item in available]
+
+
+@router.get(PREFIX + "/zaklad/{business_id}/availability")
+@router.get(PREFIX + "/zaklad/{business_id}/master/{profile_id}/availability")
+async def shop_availability(business_id: int, request: Request, day: str, service_ids: str, master_id: int = 0,
+                            profile_id: int = 0, db: AsyncSession = Depends(get_db)):
+    return await availability_payload(db, request, business_id, day, service_ids, profile_id or master_id)
+
+
+async def availability_payload(db, request, business_id, day, service_ids, master_id, moving=None):
+    _, listing = await get_listing(db, business_id)
+    services, team, mapping = await calendar.services_and_team(db, business_id)
+    selected = visit_selection(services, service_ids, moving)
+    chosen_day = calendar.date_in_range(day)
+    if not selected or not chosen_day:
+        raise HTTPException(422, "Недоступна комбінація послуг або дата.")
+    eligible = eligible_team(team, mapping, selected, master_id)
+    slots, dates = await catalog_slots(db, listing, eligible, selected, chosen_day, services, moving=moving)
+    wallet = await booking_wallet(db, await current_client(request, db), business_id, chosen_day, selected, moving)
+    return {"times": sorted(slots), "dates": dates, "wallet": [
+        {"id": item.id, "title": item.title, "price": price} for item, price in wallet
+    ]}
 
 
 @router.get(PREFIX + "/zaklad/{business_id}/master/{profile_id}/photo")
@@ -440,43 +494,43 @@ async def book(business_id: int, request: Request, db: AsyncSession = Depends(ge
     form = await request.form()
     day, hour = str(form.get("day", "")), str(form.get("hour", ""))
     chosen_day = calendar.date_in_range(day)
+    service_ids = str(form.get("service_ids") or form.get("service_id") or "")
     try:
-        service_id, master_id, visit_id = (int(form.get(field, "0")) for field in ("service_id", "master_id", "visit_id"))
+        master_id, visit_id = (int(form.get(field) or "0") for field in ("master_id", "visit_id"))
         voucher_id = int(form.get("voucher_id") or "0")
-        start = datetime.combine(chosen_day, time.fromisoformat(hour)) if chosen_day else None
+        start = datetime.combine(chosen_day, time.fromisoformat(hour)) if chosen_day and re.fullmatch(r"\d\d:\d\d", hour) else None
     except (TypeError, ValueError):
         raise HTTPException(422, "Перевірте дату, час, майстра й послугу.")
     await calendar.lock_calendar(db, business_id)
     business, listing = await get_listing(db, business_id)
     services, team, mapping = await calendar.services_and_team(db, business_id)
-    service = next((s for s in services if s.id == service_id), None)
-    master = next((m for m in team if m.id == master_id), None)
-    if not service or not master or service.id not in mapping[master.id] or not start:
-        raise HTTPException(422, "Ця комбінація послуги, часу й майстра недоступна.")
-    appointment, visit = (await owned_visit(db, client, visit_id)) if visit_id else (None, None)
+    appointment, _ = (await owned_visit(db, client, visit_id)) if visit_id else (None, None)
     if appointment and (appointment.business_id != business_id or appointment.status != "confirmed" or appointment.appointment_time <= calendar.now()):
         raise HTTPException(409, "Цей візит уже не можна перенести.")
-    busy = await calendar.occupied(db, business_id, chosen_day, [master_id], services, exclude=visit_id or None)
-    if start not in calendar.free_slots(listing, master, service, chosen_day, busy):
-        return await shop_page(business_id, request, db, day=day, service_id=service_id, master_id=master_id, visit_id=visit_id,
-                               error="Цей час уже зайнято. Оберіть інший слот.", status=409)
+    service = visit_selection(services, service_ids, appointment)
+    if not service or not start:
+        raise HTTPException(422, "Ця комбінація послуг, часу й майстра недоступна.")
+    eligible = eligible_team(team, mapping, service, master_id)
+    if not eligible:
+        raise HTTPException(422, "Ця комбінація послуг, часу й майстра недоступна.")
+    slots, _ = await catalog_slots(db, listing, eligible, service, chosen_day, services, moving=appointment, whole_range=False)
+    if hour not in slots:
+        return await shop_page(business_id, request, db, day=day, service_ids=service_ids, master_id=master_id, visit_id=visit_id,
+                               moving=appointment, error="Цей час уже зайнято. Оберіть інший слот.", status=409)
+    master_id = slots[hour]
     voucher = None
-    if appointment:
-        voucher = await db.scalar(select(MarketplaceVoucher).where(MarketplaceVoucher.appointment_id == appointment.id))
-        if voucher and chosen_day > voucher.expires_on:
-            return await shop_page(business_id, request, db, day=day, service_id=service_id, master_id=master_id, visit_id=visit_id,
-                                   error="Оберіть дату в межах строку дії ваучера.", status=409)
-    elif voucher_id:
+    if not appointment and voucher_id:
         voucher = await db.scalar(vouchers.available_vouchers(client.id, business_id, chosen_day)
                                   .where(MarketplaceVoucher.id == voucher_id))
         if not voucher or service.price <= 0:
-            return await shop_page(business_id, request, db, day=day, service_id=service_id, master_id=master_id,
+            return await shop_page(business_id, request, db, day=day, service_ids=service_ids, master_id=master_id,
                                    error="Цей ваучер зараз недоступний. Оновіть вибір.", status=409)
     customer = await appointment_customer(db, business_id, client, request.session.get(VERIFIED_CLIENT) is True)
     price = vouchers.net_price(service.price, voucher) if voucher else service.price
     if not appointment:
         appointment = Appointment(business_id=business_id, customer_id=customer.id, source="marketplace",
-                                  master_id=master_id, appointment_time=start, service_type=service.name, cost=price)
+                                  master_id=master_id, appointment_time=start, service_type=service.name, cost=price,
+                                  booked_service_ids=service.ids, booked_duration=service.duration)
         db.add(appointment)
         await db.flush()
         db.add(MarketplaceVisit(appointment_id=appointment.id, client_id=client.id, duration=service.duration))
@@ -484,8 +538,7 @@ async def book(business_id: int, request: Request, db: AsyncSession = Depends(ge
             voucher.appointment_id = appointment.id
     else:
         appointment.appointment_time, appointment.master_id = start, master_id
-        appointment.service_type, appointment.cost, appointment.reminder_sent = service.name, price, False
-        visit.duration = service.duration
+        appointment.reminder_sent = False
     db.add(ActionLog(business_id=business_id, action="Перенесення візиту" if visit_id else "Онлайн-запис",
                      details=f"Каталог SafeOrbit · #{appointment.id}"))
     await db.commit()
@@ -521,13 +574,22 @@ async def appointment_customer(db, business_id, client, verified):
 
 
 @router.get(PREFIX + "/visits/{appointment_id}/move")
-async def move(appointment_id: int, request: Request, day: str = "", service_id: int = 0, master_id: int = 0,
+async def move(appointment_id: int, request: Request, day: str = "", master_id: int | None = None,
                db: AsyncSession = Depends(get_db)):
     visit, _ = await owned_visit(db, await current_client(request, db), appointment_id)
     if visit.status != "confirmed" or visit.appointment_time <= calendar.now():
         raise HTTPException(409)
-    return await shop_page(visit.business_id, request, db, day=day, service_id=service_id,
-                           master_id=master_id, visit_id=visit.id)
+    return await shop_page(visit.business_id, request, db, day=day, master_id=(visit.master_id or 0) if master_id is None else master_id,
+                           visit_id=visit.id, moving=visit)
+
+
+@router.get(PREFIX + "/visits/{appointment_id}/move/availability")
+async def move_availability(appointment_id: int, request: Request, day: str, master_id: int = 0,
+                            db: AsyncSession = Depends(get_db)):
+    visit, _ = await owned_visit(db, await current_client(request, db), appointment_id)
+    if visit.status != "confirmed" or visit.appointment_time <= calendar.now():
+        raise HTTPException(409)
+    return await availability_payload(db, request, visit.business_id, day, "", master_id, moving=visit)
 
 
 @router.post(PREFIX + "/visits/{appointment_id}/cancel")

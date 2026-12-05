@@ -1,6 +1,8 @@
 import logging
+from types import SimpleNamespace
 from typing import Optional
 from datetime import datetime, time as clock_time, timedelta
+from urllib.parse import urlencode
 
 import httpx
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, Response
@@ -11,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from config import LABELS, UA_TZ
 from database import get_db
 from models import ActionLog, Appointment, Business, CampaignVisit, Customer, Master, Service, Integration
+from models_platform import MarketplaceListing
 from services import marketing_funnel
 from services.demo_workspace import (
     DEMO_BOOKING_DAY, DEMO_BOOKING_ID, DEMO_BOOKING_PATH, DEMO_BOOKING_START,
@@ -20,7 +23,8 @@ from services.integrations import (push_to_beauty_pro, push_to_cleverbox,
                                     push_to_integrica, push_to_luckyfit,
                                     push_to_uspacy)
 from services.notifications import send_new_appointment_notifications
-from services.marketplace import conflicts, date_in_range, now, occupied
+from services.marketplace import (booking_availability, booking_selection, conflicts, date_in_range,
+                                  lock_calendar, now, occupied, services_and_team)
 from utils.templates import render_template
 
 router = APIRouter(prefix="/widget", tags=["Widget"])
@@ -40,6 +44,8 @@ async def demo_booking_widget(request: Request):
             return await render_booking_widget(
                 DEMO_BUSINESS_ID, db, demo=True, booking=booking,
                 booked_day=request.session.get(DEMO_BOOKING_DAY) if DEMO_BOOKING_ID not in request.session else None,
+                service_ids=request.query_params.get("service_ids", ""), day=request.query_params.get("day", ""),
+                master_id=request.query_params.get("master_id", ""),
             )
     except HTTPException as exc:
         if exc.status_code != 410:
@@ -48,27 +54,32 @@ async def demo_booking_widget(request: Request):
 
 
 @router.get("/demo/slots")
-async def demo_booking_slots(request: Request, day: str, service: str, master_id: int | None = None):
+async def demo_booking_slots(request: Request, day: str, service: str = "", master_id: int | None = None,
+                             service_ids: str = ""):
     async with demo_workspaces.database(request.session.get(DEMO_SESSION_KEY), touch=True) as db:
-        return await public_booking_slots(DEMO_BUSINESS_ID, day, service, master_id, db)
+        return await public_booking_slots(DEMO_BUSINESS_ID, day, service, master_id, db, service_ids)
 
 
 @router.post("/demo/book")
 async def create_demo_booking(
-    request: Request, date: str = Form(...), time: str = Form(...), service: str = Form(...),
-    master_id: str = Form(""), analytics_db: AsyncSession = Depends(get_db),
+    request: Request, date: str = Form(...), time: str = Form(...), service: str = Form(""),
+    master_id: str = Form(""), service_ids: str = Form(""), analytics_db: AsyncSession = Depends(get_db),
 ):
     async with demo_workspaces.database(request.session.get(DEMO_SESSION_KEY), touch=True, write=True) as db:
         try:
             specialist = int(master_id) if master_id else None
         except ValueError as exc:
             raise HTTPException(400, "Недоступний спеціаліст") from exc
-        slots = await public_booking_slots(DEMO_BUSINESS_ID, date, service, specialist, db)
-        if time not in slots["times"]:
-            return RedirectResponse(f"{DEMO_BOOKING_PATH}?msg=taken", status_code=303)
-        selected = await db.scalar(select(Service).where(
-            Service.business_id == DEMO_BUSINESS_ID, Service.name == service,
-        ).order_by(Service.id).limit(1))
+        if service_ids:
+            selected, slots, _ = await widget_availability(db, DEMO_BUSINESS_ID, date, service_ids, specialist)
+            if time in slots:
+                specialist = slots[time]
+        else:
+            slots = (await public_booking_slots(DEMO_BUSINESS_ID, date, service, specialist, db))["times"]
+            services = (await db.scalars(select(Service).where(Service.business_id == DEMO_BUSINESS_ID).order_by(Service.id))).all()
+            selected = booking_selection(services, service, names=True)
+        if time not in slots or not selected:
+            return booking_redirect(DEMO_BOOKING_PATH, "taken", service_ids, date, master_id)
         guest = await db.scalar(select(Customer).where(
             Customer.business_id == DEMO_BUSINESS_ID, Customer.phone_number == DEMO_GUEST_PHONE,
         ))
@@ -80,6 +91,7 @@ async def create_demo_booking(
         appointment = Appointment(
             business_id=DEMO_BUSINESS_ID, customer_id=guest.id, master_id=specialist,
             appointment_time=appointment_time, service_type=selected.name, cost=selected.price, source="widget",
+            booked_service_ids=selected.ids, booked_duration=selected.duration,
         )
         db.add(appointment)
         await db.commit()
@@ -90,24 +102,32 @@ async def create_demo_booking(
 
 
 @router.get("/{business_id}")
-async def public_booking_widget(business_id: int, db: AsyncSession = Depends(get_db)):
-    return await render_booking_widget(business_id, db)
+async def public_booking_widget(business_id: int, service_ids: str = "", day: str = "", master_id: str = "",
+                                db: AsyncSession = Depends(get_db)):
+    return await render_booking_widget(business_id, db, service_ids=service_ids, day=day, master_id=master_id)
 
 
 async def render_booking_widget(
     business_id: int, db: AsyncSession, *, demo: bool = False, booked_day: str | None = None,
-    booking: tuple[Appointment, str | None] | None = None,
+    booking: tuple[Appointment, str | None] | None = None, service_ids: str = "", day: str = "", master_id: str = "",
 ):
     biz = await db.get(Business, business_id)
     if not biz or not biz.is_active: 
         return HTMLResponse("Бізнес не знайдено або заблоковано", status_code=404)
     
-    services = (await db.execute(select(Service).where(Service.business_id == business_id))).scalars().all()
-    masters = (await db.execute(select(Master).where(and_(Master.business_id == business_id, Master.is_active == True)))).scalars().all()
+    services, masters, mapping = await services_and_team(db, business_id)
+    if masters and biz.type != "retail":
+        eligible = set().union(*mapping.values())
+        services = [service for service in services if service.id in eligible]
     
     today = now().date()
     retail = biz.type == "retail"
-    dates = [(today + timedelta(days=offset), "") for offset in range(int(retail), 30 + int(retail))]
+    dates = [today + timedelta(days=offset) for offset in range(int(retail), 30 + int(retail))]
+    selected_day = date_in_range(day)
+    if selected_day not in dates:
+        selected_day = today + timedelta(days=int(demo or retail))
+    selected = booking_selection(services, service_ids) if service_ids and not retail else None
+    chosen_master = next((person.id for person in masters if str(person.id) == master_id), 0)
     calendar_url = "/admin"
     if booking:
         booked_day = booking[0].appointment_time.date().isoformat()
@@ -115,8 +135,8 @@ async def render_booking_widget(
         calendar_url += f"?day={booked_day}#day-agenda"
 
     content = render_template(
-        "platform/widget-booking.html", business=biz, services=services, masters=masters,
-        date_rows=dates, day=(today + timedelta(days=int(demo or retail))).isoformat(),
+        "platform/widget-booking.html", business=biz, services=services, masters=masters, mapping=mapping,
+        date_rows=dates, day=selected_day.isoformat(), selected=selected, chosen_master=chosen_master,
         heading="Демо онлайн-запису" if demo else biz.name, retail=retail, demo=demo,
         action=f"{DEMO_BOOKING_PATH}/book" if demo else f"/widget/book/{business_id}",
         slots_url=f"{DEMO_BOOKING_PATH}/slots" if demo else f"/widget/{business_id}/slots",
@@ -127,11 +147,14 @@ async def render_booking_widget(
 
 
 @router.get("/{business_id}/slots")
-async def public_booking_slots(business_id: int, day: str, service: str, master_id: int | None = None,
-                               db: AsyncSession = Depends(get_db)):
+async def public_booking_slots(business_id: int, day: str, service: str = "", master_id: int | None = None,
+                               db: AsyncSession = Depends(get_db), service_ids: str = ""):
     business = await db.get(Business, business_id)
     if not business or not business.is_active or business.type == "retail":
         raise HTTPException(404, "Недоступний бізнес")
+    if service_ids:
+        _, slots, dates = await widget_availability(db, business_id, day, service_ids, master_id, whole_range=True)
+        return {"times": sorted(slots), "dates": dates}
     selected_day = date_in_range(day)
     if selected_day is None:
         raise HTTPException(400, "Некоректна дата")
@@ -159,6 +182,38 @@ async def public_booking_slots(business_id: int, day: str, service: str, master_
     )]}
 
 
+async def widget_availability(db, business_id, day, service_ids, master_id, *, whole_range=False):
+    today = now().date()
+    selected_day = date_in_range(day)
+    if not selected_day or selected_day >= today + timedelta(days=30):
+        raise HTTPException(400, "Некоректна дата")
+    services, team, mapping = await services_and_team(db, business_id)
+    selection = booking_selection(services, service_ids)
+    if not selection:
+        raise HTTPException(400, "Недоступна комбінація послуг")
+    listing = await db.get(MarketplaceListing, business_id)
+    if not listing:
+        listing = SimpleNamespace(open_days="0123456", opens="09:00", closes="20:00")
+    if master_id and all(person.id != master_id for person in team):
+        raise HTTPException(400, "Недоступний спеціаліст")
+    if not team:
+        team = [SimpleNamespace(id=None, working_hours=None)]
+        mapping = {None: set(selection.ids)}
+    specialists = [person for person in team if (not master_id or person.id == master_id)
+                   and set(selection.ids) <= mapping[person.id]]
+    times, dates = await booking_availability(db, business_id, listing, specialists, selection, selected_day, services,
+                                              interval=30, days=30 if whole_range else 1,
+                                              start_day=today if whole_range else selected_day)
+    return selection, times, dates
+
+
+def booking_redirect(path, message, service_ids="", day="", master_id=""):
+    query = {"msg": message}
+    if service_ids:
+        query.update(service_ids=service_ids, day=day, master_id=master_id or "")
+    return RedirectResponse(path + "?" + urlencode(query), status_code=303)
+
+
 @router.post("/book/{business_id}")
 async def process_public_booking(
     business_id: int,
@@ -166,7 +221,8 @@ async def process_public_booking(
     name: str = Form(...),
     date: str = Form(...),
     time: str = Form(...),
-    service: str = Form(...),
+    service: str = Form(""),
+    service_ids: str = Form(""),
     master_id: str = Form(None),
     delivery_address: str = Form(None),
     db: AsyncSession = Depends(get_db)
@@ -186,25 +242,33 @@ async def process_public_booking(
         if not master_rec or master_rec.business_id != business_id or not master_rec.is_active:
             return HTMLResponse("Недоступний спеціаліст", status_code=400)
     if dt < datetime.now(UA_TZ).replace(tzinfo=None):
-        return RedirectResponse(f"/widget/{business_id}?msg=past_time", status_code=303)
+        return booking_redirect(f"/widget/{business_id}", "past_time", service_ids, date, master_id)
 
-    srv = await db.scalar(select(Service).where(Service.name == service, Service.business_id == business_id).order_by(Service.id).limit(1))
-    if not srv:
-        return HTMLResponse("Недоступна послуга", status_code=400)
-    duration = srv.duration if srv and srv.duration else 90
-    cost = srv.price if srv else 0.0
-    
-    if await conflicts(db, business_id, dt, mid, service, duration=duration):
-        return RedirectResponse(f"/widget/{business_id}?msg=taken", status_code=303)
+    if service_ids and biz.type != "retail":
+        await lock_calendar(db, business_id)
+        selection, slots, _ = await widget_availability(db, business_id, date, service_ids, mid)
+        if time not in slots:
+            return booking_redirect(f"/widget/{business_id}", "taken", service_ids, date, master_id)
+        mid = slots[time]
+    else:
+        services = (await db.scalars(select(Service).where(Service.business_id == business_id).order_by(Service.id))).all()
+        selection = booking_selection(services, service, names=True)
+        if not selection:
+            return HTMLResponse("Недоступна послуга", status_code=400)
+        if await conflicts(db, business_id, dt, mid, service, duration=selection.duration):
+            return RedirectResponse(f"/widget/{business_id}?msg=taken", status_code=303)
+    service, cost = selection.name, selection.price
     
     cust = (await db.execute(select(Customer).where(and_(Customer.phone_number == phone, Customer.business_id == business_id)))).scalar_one_or_none()
     if not cust:
         cust = Customer(business_id=business_id, phone_number=phone, name=name)
         db.add(cust); await db.flush()
     elif getattr(cust, 'is_blocked', False):
-        return RedirectResponse(f"/widget/{business_id}?msg=blocked", status_code=303)
+        return booking_redirect(f"/widget/{business_id}", "blocked", service_ids, date, master_id)
     
-    app = Appointment(business_id=business_id, customer_id=cust.id, appointment_time=dt, service_type=service, cost=cost, delivery_address=delivery_address, source="widget", master_id=int(master_id) if master_id else None)
+    app = Appointment(business_id=business_id, customer_id=cust.id, appointment_time=dt, service_type=service, cost=cost,
+                      delivery_address=delivery_address, source="widget", master_id=mid,
+                      booked_service_ids=selection.ids, booked_duration=selection.duration)
     db.add(app)
     await db.commit()
     

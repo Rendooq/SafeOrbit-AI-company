@@ -1,6 +1,8 @@
 """Appointment availability against the existing team calendar."""
 import re
+from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
+from decimal import Decimal
 
 from sqlalchemy import exists, func, select, update
 
@@ -18,6 +20,40 @@ CATEGORIES = {
     "massage": "Масаж",
     "spa": "SPA",
 }
+
+
+@dataclass(frozen=True)
+class BookingSelection:
+    services: tuple[Service, ...]
+    duration: int
+    price: float
+
+    @property
+    def ids(self):
+        return [service.id for service in self.services]
+
+    @property
+    def name(self):
+        return " + ".join(service.name for service in self.services)
+
+
+def booking_selection(services, values, *, names=False):
+    if names:
+        selected = tuple(service for service in services if service.name == values)[:1]
+    else:
+        raw = str(values)
+        if not re.fullmatch(r"[1-9][0-9]{0,18}(?:,[1-9][0-9]{0,18}){0,19}", raw):
+            return None
+        ids = [int(value) for value in raw.split(",")]
+        by_id = {service.id: service for service in services}
+        if len(set(ids)) != len(ids) or any(service_id not in by_id for service_id in ids):
+            return None
+        selected = tuple(by_id[service_id] for service_id in ids)
+    duration = sum(service.duration for service in selected)
+    if not 0 < duration <= 720:
+        return None
+    price = sum(Decimal(str(service.price)) for service in selected)
+    return BookingSelection(selected, duration, float(price))
 
 
 def bookable_service():
@@ -127,52 +163,77 @@ def working_period(listing, master, day):
     return datetime.combine(day, start), datetime.combine(day, end)
 
 
-async def occupied(db, business_id, day, master_ids, services, exclude=None):
+async def occupied(db, business_id, day, master_ids, services, exclude=None, *, through=None, booked_only=False):
     midnight = datetime.combine(day, time.min)
     query = select(Appointment, MarketplaceVisit.duration).outerjoin(
         MarketplaceVisit, MarketplaceVisit.appointment_id == Appointment.id
     ).where(
         Appointment.business_id == business_id, Appointment.status.not_in(("cancelled", "no_show")),
         Appointment.appointment_time >= midnight - timedelta(hours=12),
-        Appointment.appointment_time < midnight + timedelta(days=1),
+        Appointment.appointment_time < datetime.combine((through or day) + timedelta(days=1), time.min),
     )
     if master_ids is not None:
         query = query.where(Appointment.master_id.in_(master_ids) | Appointment.master_id.is_(None))
     if exclude is not None:
         query = query.where(Appointment.id != exclude)
+    if booked_only:
+        query = query.where(Appointment.booked_duration.is_not(None))
     estimated = {service.name: service.duration for service in services}
     return [(appt.master_id, appt.appointment_time,
-             appt.appointment_time + timedelta(minutes=duration or estimated.get(appt.service_type, 90)))
+             appt.appointment_time + timedelta(minutes=appt.booked_duration or duration or estimated.get(appt.service_type, 90)))
             for appt, duration in (await db.execute(query)).all()]
 
 
 async def conflicts(db, business_id, start, master_id, service_name, *, exclude=None, duration=None, published_only=False):
-    if published_only and not await db.scalar(select(MarketplaceListing.published).where(MarketplaceListing.business_id == business_id)):
-        return False
     await lock_calendar(db, business_id)
+    booked_only = published_only and not await db.scalar(select(MarketplaceListing.published).where(MarketplaceListing.business_id == business_id))
     start = local_time(start)
     services = (await db.scalars(select(Service).where(Service.business_id == business_id))).all()
     if duration is None:
         duration = next((s.duration for s in services if s.name == service_name), 90)
     end = start + timedelta(minutes=max(1, min(duration or 90, 720)))
     scope = None if master_id is None else [master_id]
-    pending = await occupied(db, business_id, start.date(), scope, services, exclude)
-    if end.date() != start.date():
-        pending.extend(await occupied(db, business_id, end.date(), scope, services, exclude))
+    pending = await occupied(db, business_id, start.date(), scope, services, exclude, through=end.date(), booked_only=booked_only)
     return any(start < occupied_end and end > occupied_start for _, occupied_start, occupied_end in pending)
 
 
-def free_slots(listing, master, service, day, busy):
+def free_slots(listing, master, service, day, busy, *, interval=15, first_only=False):
     period = working_period(listing, master, day)
     if not period:
         return []
     start, last = period
-    interval, duration = timedelta(minutes=15), timedelta(minutes=service.duration)
+    step, duration = timedelta(minutes=interval), timedelta(minutes=service.duration)
+    relevant = [(begin, end) for mid, begin, end in busy
+                if (master.id is None or mid in {None, master.id}) and start < end and last > begin]
     available = []
     current = now()
     while start + duration <= last:
-        if start > current and not any(mid in {None, master.id} and start < end and start + duration > begin
-                                      for mid, begin, end in busy):
+        if start > current and not any(start < end and start + duration > begin for begin, end in relevant):
             available.append(start)
-        start += interval
+            if first_only:
+                break
+        start += step
     return available
+
+
+async def booking_availability(db, business_id, listing, specialists, selection, selected_day, services, *,
+                               days=1, interval=15, exclude=None, start_day=None):
+    if not specialists:
+        return {}, []
+    first = start_day or selected_day
+    master_ids = [person.id for person in specialists]
+    busy = await occupied(db, business_id, first, None if None in master_ids else master_ids, services,
+                          exclude, through=first + timedelta(days=days - 1))
+    times, dates = {}, []
+    for offset in range(days):
+        day = first + timedelta(days=offset)
+        for person in specialists:
+            slots = free_slots(listing, person, selection, day, busy, interval=interval, first_only=day != selected_day)
+            if slots and (not dates or dates[-1] != day.isoformat()):
+                dates.append(day.isoformat())
+            if day == selected_day:
+                for slot in slots:
+                    times.setdefault(slot.strftime("%H:%M"), person.id)
+            elif slots:
+                break
+    return times, dates

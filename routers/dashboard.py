@@ -815,11 +815,7 @@ async def owner_dash(request: Request, user: User = Depends(get_current_user), d
     content = content.replace(original_heading, original_heading.replace('mb-5', 'mb-5 overview-legacy-heading'), 1)
     page = overview + '<div id="legacy-workspace-content" hidden>' + content + '</div>'
     enhancement = '<script src="/static/saas/overview.js?v=workday-2" defer></script>'
-    rendered = get_layout(page, user, "agenda" if view == "list" else "dash", scripts=scripts + enhancement)
-    # Insert feature styling before the final contrast/theme override.
-    theme_link = '<link rel="stylesheet" href="/static/v2/theme.css'
-    return rendered.replace(theme_link,
-        '<link rel="stylesheet" href="/static/v2/overview.css?v=workday">' + theme_link, 1)
+    return get_layout(page, user, "agenda" if view == "list" else "dash", scripts=scripts + enhancement)
 
 REPORT_ROLES = {"owner", "admin", "manager"}
 REPORT_STATUS = {"completed": "Завершено", "cancelled": "Скасовано",
@@ -861,7 +857,8 @@ async def reports_page(
         ("Останні 30 днів", today - timedelta(days=29), today),
         ("Цей місяць", today.replace(day=1), today),
     ]
-    options = dict(start=start, end=end, specialists=specialists, specialist=specialist, presets=presets)
+    options = dict(start=start, end=end, specialists=specialists, specialist=specialist, presets=presets,
+                   business_name=user.business.name)
     if not 0 <= (end - start).days < 366:
         content = render_template("app/reports.html", **options,
                                   error="Оберіть період від 1 до 366 днів.")
@@ -911,11 +908,11 @@ async def reports_page(
         Product.business_id == user.business_id, Product.stock <= 5,
     ).order_by(Product.stock, Product.name))).all()
     metrics = [
-        ("Записів", sum(row.total for row in services)),
-        ("Завершено", completed_count),
-        ("Скасовано", sum(row.cancelled for row in services)),
-        ("Дохід за завершеними записами", f"{revenue:,.2f} ₴"),
-        ("Середня сума завершеного запису", f"{revenue / completed_count if completed_count else 0:,.2f} ₴"),
+        ("Записів", sum(row.total for row in services), "fa-calendar-day"),
+        ("Завершено", completed_count, "fa-circle-check"),
+        ("Скасовано", sum(row.cancelled for row in services), "fa-calendar-xmark"),
+        ("Дохід за завершеними записами", f"{revenue:,.2f} ₴", "fa-coins"),
+        ("Середня сума завершеного запису", f"{revenue / completed_count if completed_count else 0:,.2f} ₴", "fa-chart-line"),
     ]
     return get_layout(render_template(
         "app/reports.html", **options, metrics=metrics, services=services, stock=products, team=team,

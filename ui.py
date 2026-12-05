@@ -32,8 +32,8 @@ def get_layout(content: str, user: User, active: str, scripts: str = ""):
             menu_items.append(("/admin/generator", "gen", "fa-wand-magic-sparkles", "AI Сервіс"))
             menu_items.append(("/admin/finance", "fin", "fa-boxes-stacked", "Склад"))
             menu_items.append(("/admin/logs", "logs", "fa-clock-rotate-left", "Журнал подій"))
-        menu_items.append(("/admin/settings", "set", "fa-gear", "Конфігурація"))
-        menu_items.append(("/admin/chats", "chats", "fa-comments", "Комунікації"))
+        menu_items.append(("/admin/settings", "set", "fa-gear", "Налаштування"))
+        menu_items.append(("/admin/chats", "chats", "fa-comments", "Чати"))
         
         if user.role in ["owner", "admin", "manager"]:
             menu_items.append(("/admin/bot-integration", "bot", "fa-robot", "AI Асистенти"))
@@ -61,12 +61,12 @@ def get_layout(content: str, user: User, active: str, scripts: str = ""):
     </div>"""
     
     if user.role in {"owner", "admin"} and not is_demo:
-        menu_html += '<a href="/admin/settings" class="nav-link"><i class="fas fa-code" aria-hidden="true"></i><span>API та інтеграції</span></a>'
+        menu_html += '<a href="/admin/settings?tab=api" class="nav-link"><i class="fas fa-code" aria-hidden="true"></i><span>API та інтеграції</span></a>'
     title_map = {
         "dash": "Календар", "agenda": "Записи", "reports": "Звіти", "super": "Панель адміністратора", "set": "Налаштування",
         "fin": "Фінанси та склад", "cust": l["clients"], "kli": "Клієнти" if biz_type == "barbershop" else l["clients"],
         "api": "API та інтеграції", "crm": "Клієнти та CRM", "anal": "Аналітика",
-        "masters": l["masters"], "services": "Послуги", "users": "Команда",
+        "masters": l["masters"], "services": "Послуги", "users": "Команда", "chats": "Чати",
     }
     title = title_map.get(active, "Робочий простір")
     # Untrusted names are escaped by Jinja; role-aware menu HTML is generated above.
@@ -75,11 +75,19 @@ def get_layout(content: str, user: User, active: str, scripts: str = ""):
     menu_html = re.sub(r'<a href="/logout".*?</a>', "", menu_html, flags=re.S)
     menu_html = menu_html.replace('class="nav-link active"', 'class="nav-item active" aria-current="page"')
     menu_html = re.sub(r'class="nav-link\s*"', 'class="nav-item"', menu_html)
+    appointment_sections = {"dash", "agenda", "kli", "services"}
+    admin_sections = {"reports", "chats", "set"}
+    section_keys = set()
+    if active in appointment_sections:
+        section_keys = appointment_sections
+    elif active in admin_sections:
+        section_keys = admin_sections | {"dash"}
     return render_template(
         "app/shell.html", content=content, scripts=scripts, menu_html=menu_html,
         title=title, active=active, is_demo=is_demo, business_name=business_name, username=username,
-        booking_sections=[item for item in menu_items if item[1] in {"dash", "agenda", "kli", "services"}]
-        if active in {"dash", "agenda", "kli", "services"} else (),
+        workday_sections=[item for item in menu_items if item[1] in section_keys],
+        uses_calendar_styles=active in {"dash", "agenda"} | admin_sections,
+        is_admin_section=active in admin_sections,
         username_initial=username[:1].upper(), initials=business_name[:2].upper(),
         role_label={"superadmin": "Адміністратор платформи", "owner": "Власник бізнесу",
                     "admin": "Адміністратор", "manager": "Менеджер", "master": "Спеціаліст"}.get(user.role, "Команда"),

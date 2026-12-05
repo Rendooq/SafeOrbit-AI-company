@@ -40,534 +40,91 @@ router = APIRouter(prefix="/admin", tags=["Admin"])
 
 
 @router.get("/settings", response_class=HTMLResponse)
-async def ai_settings_page(request: Request, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    if not user or user.role not in ["owner", "admin", "manager", "master"]: return RedirectResponse("/", status_code=303)
-    biz = (await db.execute(select(Business).where(Business.id == user.business_id))).scalar_one_or_none()
-    
-    models = [("llama-3.3-70b-versatile", "AI-5.0.0-expert-version")]
-    model_options = "".join([f'<option value="{m[0]}" {"selected" if biz.ai_model == m[0] else ""}>{m[1]}</option>' for m in models])
+async def ai_settings_page(request: Request, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db),
+                           tab: str = "", msg: str = ""):
+    if not user or not user.business or user.role not in {"owner", "admin", "manager", "master"}:
+        return RedirectResponse("/", status_code=303)
 
-    masters = (await db.execute(select(Master).options(selectinload(Master.services)).where(Master.business_id == user.business_id))).scalars().all()
-    services = (await db.execute(select(Service).where(Service.business_id == user.business_id))).scalars().all()
-
-    master_users = (await db.execute(select(User).where(and_(User.business_id == user.business_id, User.role == 'master')))).scalars().all()
-    master_user_map = {u.master_id: u.username for u in master_users if u.master_id}
-
-    l = LABELS.get(biz.type, LABELS["generic"])
-    if biz.type == 'school':
-        l = {"clients": "Учні", "masters": "Викладачі", "master_single": "Викладач", "services": "Курси", "service_single": "Курс", "appts": "Записи на курси", "new_appt": "Новий учень", "analytics_clients": "Топ Учнів"}
-        branch_label = "Філії / Групи"
-    else:
-        l = LABELS.get(biz.type, LABELS.get("generic", {"clients": "Клієнти"}))
-        branch_label = "Філії"
-
-    email_chk = "checked" if biz.email_notifications_enabled else ""
-    tg_chk = "checked" if biz.telegram_notifications_enabled else ""
-
-    emails = [e.strip() for e in biz.notification_email.split(',') if e.strip()] if biz.notification_email else [""]
-    email_inputs_html = ""
-    for email in emails:
-        email_inputs_html += f"""<div class="input-group mb-2">
-            <input name="email" type="email" class="glass-input" value="{html.escape(email)}" placeholder="example@email.com" style="border-radius: 12px 0 0 12px;">
-            <button class="btn btn-glass" type="button" onclick="this.parentElement.remove()" style="border-radius: 0 12px 12px 0;"><i class="fas fa-times text-danger"></i></button>
-        </div>"""
-
-    tg_chat_ids = [cid.strip() for cid in biz.telegram_notification_chat_id.split(',') if cid.strip()] if biz.telegram_notification_chat_id else [""]
-    tg_chat_id_inputs_html = ""
-    for chat_id in tg_chat_ids:
-        tg_chat_id_inputs_html += f"""<div class="input-group mb-2">
-            <input name="tg_chat_id" class="glass-input" value="{html.escape(chat_id)}" placeholder="Наприклад: -100123456789" style="border-radius: 12px 0 0 12px;">
-            <button class="btn btn-glass" type="button" onclick="this.parentElement.remove()" style="border-radius: 0 12px 12px 0;"><i class="fas fa-times text-danger"></i></button>
-        </div>"""
-
+    biz = user.business
+    feedback = {
+        "saved": "Зміни збережено.", "added": "Зміни збережено.", "deleted": "Запис видалено!",
+        "branch_added": "Філію створено.", "branch_deleted": "Філію видалено.",
+        "login_exists": "Такий логін вже існує.", "invalid": "Перевірте введені дані.",
+        "API ключ створено! Скопіюйте його з поля вище.": "API ключ створено.",
+    }.get(msg)
     if user.role == "master":
         master = await db.get(Master, user.master_id)
-        
-        base_url = str(request.base_url).rstrip('/')
-        if base_url.startswith("http://"): base_url = base_url.replace("http://", "https://")
-        webhook_url = f"{base_url}/webhook/telegram/master/{master.id}"
-        
-        content = f"""
-        <div class="glass-card p-5" style="max-width: 600px; margin: 40px auto;">
-            <div class="text-center mb-5">
-                <div class="logo-icon mb-3" style="width: 64px; height: 64px; margin: 0 auto; background: rgba(175, 133, 255, 0.1); color: var(--accent-primary); font-size: 28px;"><i class="fas fa-user-circle"></i></div>
-                <h4 class="fw-800 text-white">Мій Профіль</h4>
-                <p class="text-muted small">Керування особистими налаштуваннями</p>
-            </div>
-            
-            <form action="/admin/update-master-profile" method="post">
-                <div class="mb-4">
-                    <label class="form-label text-white">Ім'я</label>
-                    <input type="text" class="glass-input opacity-50" value="{html.escape(master.name)}" disabled>
-                </div>
-                <div class="mb-4">
-                    <label class="form-label text-white">Токен особистого бота</label>
-                    <input name="bot_token" class="glass-input" value="{html.escape(master.personal_bot_token or '')}" placeholder="123456:ABC-DEF...">
-                    <div class="small mt-3 opacity-50"><i class="fas fa-circle-info me-2"></i>Створіть бота в <a href="https://t.me/BotFather" target="_blank" class="text-white">@BotFather</a>. Він відповідатиме на ваші питання (напр. "Який графік?").</div>
-                    <div class="mt-3 p-2 rounded-3 settings-webhook"><code>{webhook_url}</code></div>
-                </div>
-                <div class="mb-5">
-                    <label class="form-label text-white">Новий пароль</label>
-                    <input name="new_password" type="password" class="glass-input" placeholder="Залиште пустим, щоб не змінювати">
-                </div>
-                <button class="btn-primary-glow w-100 py-3">Зберегти налаштування</button>
-            </form>
-        </div>
-        """
-        return get_layout(content, user, "set")
+        if not master or master.business_id != user.business_id:
+            raise HTTPException(403)
+        webhook = str(request.base_url).replace("http://", "https://", 1) + f"webhook/telegram/master/{master.id}"
+        return get_layout(render_template("app/settings.html", biz=biz, master=master, webhook=webhook,
+                                         feedback=feedback), user, "set")
 
-    masters_html = ""
-    
-    reviews = (await db.execute(select(NPSReview).options(joinedload(NPSReview.appointment)).where(NPSReview.business_id == user.business_id))).scalars().all()
-    master_ratings = {}
-    master_review_counts = {}
-    for r in reviews:
-        if r.appointment and r.appointment.master_id:
-            m_id = r.appointment.master_id
-            master_ratings[m_id] = master_ratings.get(m_id, 0) + r.rating
-            master_review_counts[m_id] = master_review_counts.get(m_id, 0) + 1
-            
-    for m in masters:
-        avg_rating = round(master_ratings[m.id] / master_review_counts[m.id], 1) if master_review_counts.get(m.id) else 0
-        count = master_review_counts.get(m.id, 0)
-        rating_html = f'<span class="badge bg-warning text-dark ms-2" title="Кількість відгуків: {count}"><i class="fas fa-star me-1" style="font-size:10px;"></i>{avg_rating}</span>' if count > 0 else '<span class="badge bg-secondary ms-2" style="opacity:0.5;" title="Немає відгуків"><i class="fas fa-star me-1" style="font-size:10px;"></i>-</span>'
-        
-        acc_btn = ""
-        if m.id in master_user_map:
-            acc_btn = f'<span class="badge bg-success ms-2" title="Логін: {html.escape(master_user_map[m.id])}"><i class="fas fa-user-check"></i></span>'
-        else:
-            acc_btn = f'<button type="button" class="btn btn-glass btn-sm ms-2" onclick="createMasterAccount({m.id}, \'{html.escape(m.name, quote=True)}\')" title="Створити акаунт"><i class="fas fa-user-plus text-primary"></i></button>'
-            
-        masters_html += f"""<li class='list-group-item bg-transparent border-0 d-flex justify-content-between align-items-center mb-3 glass-card p-3'>
-            <div><strong class="text-white">{html.escape(m.name)}</strong> {rating_html} <span class="badge bg-primary-glow ms-1" style="font-size: 0.7em;">{html.escape(m.role or 'Майстер')}</span>{acc_btn}<br><small class='text-muted'>{html.escape(', '.join([s.name for s in m.services]))}</small><br><small class="text-info opacity-75"><i class="fas fa-clock me-1"></i> {html.escape(m.working_hours or 'Загальний графік')}</small></div> 
-            <form action='/admin/delete-master' method='post' style='display:inline'>
-                <input type='hidden' name='id' value='{m.id}'><button class='btn btn-glass btn-sm'><i class="fas fa-times text-danger"></i></button>
-            </form>
-        </li>"""
+    can_administer = user.role in {"owner", "admin"}
+    can_manage_branches = user.role == "owner" and biz.parent_id is None
+    tabs = [("ai", "ШІ Асистент", "fa-wand-magic-sparkles"), ("team", "Команда", "fa-user-group")]
+    if can_administer:
+        tabs.append(("notifications", "Сповіщення", "fa-bell"))
+    if can_manage_branches:
+        tabs.append(("branches", "Філії / Групи" if biz.type == "school" else "Філії", "fa-building"))
+    if can_administer:
+        tabs.append(("api", "API", "fa-code"))
+    selected_tab = tab if tab in {key for key, _, _ in tabs} else "ai"
 
-    services_checkboxes = "".join([f'<div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" name="services" value="{s.id}" id="s{s.id}"><label class="form-check-label text-white small" for="s{s.id}">{s.name}</label></div>' for s in services])
-    services_html = "".join([f"<li class='list-group-item bg-transparent border-0 d-flex justify-content-between align-items-center mb-3 glass-card p-3'><div><strong class='text-white'>{html.escape(s.name)}</strong> <small class='text-muted'>({s.price} грн, {s.duration} хв)</small></div> <form action='/admin/delete-service' method='post' style='display:inline'><input type='hidden' name='id' value='{s.id}'><button class='btn btn-glass btn-sm'><i class='fas fa-times text-danger'></i></button></form></li>" for s in services])
+    masters = (await db.scalars(select(Master).options(selectinload(Master.services))
+                                .where(Master.business_id == biz.id).order_by(Master.name, Master.id))).all()
+    services = (await db.scalars(select(Service).where(Service.business_id == biz.id).order_by(Service.name))).all()
+    staff = (await db.scalars(select(User).where(User.business_id == biz.id, User.role == "master"))).all()
+    master_user_map = {member.master_id: member.username for member in staff if member.master_id}
+    reviews = (await db.execute(
+        select(Appointment.master_id, func.avg(NPSReview.rating), func.count(NPSReview.id))
+        .join(Appointment, NPSReview.appointment_id == Appointment.id)
+        .where(NPSReview.business_id == biz.id, Appointment.business_id == biz.id)
+        .group_by(Appointment.master_id)
+    )).all()
+    ratings = {master_id: (round(float(score), 1), count) for master_id, score, count in reviews if score is not None}
 
-    branches_tab_btn = ""
-    branches_tab_content = ""
-    if biz.parent_id is None:
-        branches = (await db.execute(select(Business).where(Business.parent_id == user.business_id))).scalars().all()
-        branch_ids = [b.id for b in branches]
-        branch_owners = []
-        if branch_ids:
-            branch_owners = (await db.execute(select(User).where(and_(User.business_id.in_(branch_ids), User.role == 'owner')))).scalars().all()
+    branches, branch_owners, branch_accounts = (), {}, {}
+    if can_manage_branches:
+        branches = (await db.scalars(select(Business).where(Business.parent_id == biz.id).order_by(Business.name))).all()
+        if branches:
+            accounts = (await db.scalars(select(User).where(User.business_id.in_([branch.id for branch in branches]),
+                                                           User.role.in_(("owner", "admin"))).order_by(User.id))).all()
+            branch_owners = {account.business_id: account.username for account in accounts if account.role == "owner"}
+            branch_accounts = {account.business_id: account.username for account in accounts}
 
-        branches_html = ""
-        for br in branches:
-            b_owner = next((u for u in branch_owners if u.business_id == br.id), None)
-            login_info = f"Логін: {html.escape(b_owner.username)}" if b_owner else "Немає акаунту"
-            switch_btn = f"<a href='/admin/switch-to-branch/{br.id}' class='btn btn-glass btn-sm me-2' title='Увійти в кабінет філії'><i class='fas fa-sign-in-alt me-1 text-success'></i>Увійти</a>" if b_owner else ""
-            branches_html += f"""<li class='list-group-item bg-transparent border-0 d-flex justify-content-between align-items-center mb-3 glass-card p-3'>
-                <div>
-                    <strong class="text-white">{html.escape(br.name)}</strong> 
-                    <span class="badge bg-info bg-opacity-10 text-info ms-2">{html.escape(br.city or '')}</span><br>
-                    <small class='text-muted'><i class="fas fa-map-marker-alt me-1"></i> {html.escape(br.address or '')}</small><br>
-                    <small class='text-primary-glow'><i class="fas fa-user me-1"></i> {login_info}</small>
-                </div>
-                <div>
-                    {switch_btn}
-                    <form action='/admin/delete-branch' method='post' style='display:inline' onsubmit="return confirm(window.SafeOrbitI18N?.translate('Видалити філію та всі її дані?') ?? 'Видалити філію та всі її дані?');">
-                        <input type='hidden' name='id' value='{br.id}'>
-                        <button class='btn btn-glass btn-sm'><i class="fas fa-trash text-danger"></i></button>
-                    </form>
-                </div>
-            </li>"""
-        if not branches_html:
-            branches_html = "<li class='list-group-item bg-transparent border-0 text-muted text-center py-4'>У вас ще немає філій</li>"
+    api_keys = ()
+    emails, chat_ids = [], []
+    if can_administer:
+        api_keys = (await db.scalars(select(ApiKey).where(ApiKey.business_id == biz.id)
+                                     .order_by(ApiKey.created_at.desc()))).all()
+        emails = [value.strip() for value in (biz.notification_email or "").split(",") if value.strip()]
+        chat_ids = [value.strip() for value in (biz.telegram_notification_chat_id or "").split(",") if value.strip()]
 
-        branches_tab_btn = '<li class="nav-item"><button class="nav-link rounded-pill px-4 fw-600" data-bs-toggle="pill" data-bs-target="#pills-branches">🏢 Філії</button></li>'
-        branches_tab_btn = f'<li class="nav-item"><button class="nav-link rounded-pill px-4 fw-600" data-bs-toggle="pill" data-bs-target="#pills-branches">🏢 {branch_label}</button></li>'
-        branches_tab_content = f"""
-        <div class="tab-pane fade" id="pills-branches">
-            <div class="row g-4"> 
-                <div class="col-md-5"> 
-                    <div class="glass-card p-4">
-                        <h5 class="fw-800 text-white mb-4">Додати філію</h5>
-                        <h5 class="fw-800 text-white mb-4">Додати {branch_label.split(' / ')[0].lower()}</h5>
-                        <form action="/admin/add-branch" method="post">
-                            <div class="mb-3"><input name="name" class="glass-input" placeholder="Назва філії (напр. 'На Подолі')" required></div>
-                            <div class="mb-3"><input name="name" class="glass-input" placeholder="Назва філії / групи" required></div>
-                            <div class="mb-3"><input name="city" class="glass-input" placeholder="Місто (напр. Київ)" required></div>
-                            <div class="mb-4"><input name="address" class="glass-input" placeholder="Адреса (напр. вул. Хрещатик, 1)" required></div>
-                            <h6 class="fw-800 text-muted small mb-3">Акаунт для входу у філію</h6>
-                            <h6 class="fw-800 text-muted small mb-3">Акаунт для входу (менеджер)</h6>
-                            <div class="mb-3"><input name="login" class="glass-input" placeholder="Логін (телефон філії)" required></div>
-                            <div class="mb-4"><input name="password" type="password" class="glass-input" placeholder="Пароль" required></div>
-                            <button class="btn-primary-glow w-100 py-3">Створити філію</button>
-                            <button class="btn-primary-glow w-100 py-3">Створити під-акаунт</button>
-                        </form>
-                    </div>
-                </div>
-                <div class="col-md-7">
-                    <div class="glass-card p-4">
-                        <h5 class="fw-800 text-white mb-4">Список ваших філій</h5>
-                        <ul class="list-group list-group-flush bg-transparent">{branches_html}</ul>
-                    </div>
-                </div>
-            </div>
-        </div>"""
-        
-    # API Tab HTML
-    api_keys = (await db.execute(select(ApiKey).where(ApiKey.business_id == user.business_id).order_by(desc(ApiKey.created_at)))).scalars().all()
-    api_keys_html = ""
-    if not api_keys:
-        api_keys_html = "<p class='text-muted small'>API ключі ще не створено.</p>"
+    manager = ("Адміністратор", "Адміністратор (бачить всі записи)")
+    marketer = ("Маркетолог", "Маркетолог (аналітика та ШІ)")
+    if biz.type == "retail":
+        roles = [("Менеджер з продажу", "Менеджер з продажу (обробка замовлень)"), ("Кур'єр", "Кур'єр (доставка)"),
+                 ("Пакувальник", "Пакувальник (склад)"), ("Адміністратор", "Адміністратор (бачить всі замовлення)"), marketer]
+    elif biz.type == "school":
+        roles = [("Викладач", "Викладач (бачить тільки свої групи/записи)"), manager,
+                 ("Куратор", "Куратор курсу"), ("Директор", "Директор (повний доступ)")]
     else:
-        api_keys_html = "<ul class='list-group list-group-flush bg-transparent'>"
-        for key in api_keys:
-            last_used = key.last_used_at.strftime('%d.%m.%Y %H:%M') if key.last_used_at else 'Ніколи'
-            status_badge = f"<span class='badge bg-success'>Активний</span>" if key.is_active else f"<span class='badge bg-secondary text-white-50'>Вимкнений</span>"
-            toggle_icon = "fa-toggle-on text-success" if key.is_active else "fa-toggle-off text-muted"
-            toggle_title = "Вимкнути ключ" if key.is_active else "Увімкнути ключ"
-            
-            api_keys_html += f"""<li class='list-group-item bg-transparent border-0 d-flex justify-content-between align-items-center px-0 mb-3'>
-                <div class="flex-grow-1 me-3">
-                    <strong class='text-white'>{html.escape(key.name)}</strong> {status_badge}<br>
-                    <div class="input-group mt-2">
-                        <input type="password" class="glass-input" value="{html.escape(key.api_key or '')}" readonly id="apiKeyInput_{key.id}" style="border-radius: 12px 0 0 12px;">
-                        <button class="btn btn-glass icon-btn" type="button" onclick="toggleApiKeyVisibility('apiKeyInput_{key.id}', this)" style="border-radius: 0; border-left: none; border-right: none;" title="Показати/Приховати ключ"><i class="fas fa-eye text-info"></i></button>
-                        <button class="btn btn-glass icon-btn" type="button" onclick="copyApiKey('apiKeyInput_{key.id}')" style="border-radius: 0 12px 12px 0;" title="Скопіювати ключ"><i class="fas fa-copy text-success"></i></button>
-                    </div>
-                    <div class="d-flex justify-content-between align-items-center mt-2">
-                        <small class='text-muted'>Останнє використання: {last_used}</small>
-                        <button class="btn btn-sm btn-link text-info text-decoration-none p-0" onclick="showApiKeyLogs({key.id}, '{html.escape(key.name)}')"><i class="fas fa-history me-1"></i>Історія запитів</button>
-                    </div>
-                </div>
-                <div class='d-flex flex-column gap-2'>
-                    <form action='/admin/toggle-api-key' method='post' style='margin:0;'>
-                        <input type='hidden' name='id' value='{key.id}'>
-                        <button class='btn btn-glass btn-sm w-100' title='{toggle_title}'><i class="fas {toggle_icon} fa-lg"></i></button>
-                    </form>
-                    <form action='/admin/delete-api-key' method='post' style='margin:0;' onsubmit="return confirm(window.SafeOrbitI18N?.translate('Ви впевнені, що хочете ВИДАЛИТИ цей API ключ назавжди?') ?? 'Ви впевнені, що хочете ВИДАЛИТИ цей API ключ назавжди?');">
-                        <input type='hidden' name='id' value='{key.id}'>
-                        <button class='btn btn-glass btn-sm w-100' title='Видалити ключ'><i class="fas fa-trash text-danger"></i></button>
-                    </form>
-                </div>
-            </li>"""
-        api_keys_html += "</ul>"
+        specialist = LABELS.get(biz.type, LABELS["generic"])["master_single"]
+        roles = [(specialist, f"{specialist} (бачить тільки свої записи)"), manager, marketer]
+    if biz.type != "school":
+        roles.extend([("СЕО", "СЕО (повний доступ)"), ("СОО", "СОО (повний доступ)")])
 
-    api_tab_btn = '<li class="nav-item"><button class="nav-link rounded-pill px-4 fw-600" data-bs-toggle="pill" data-bs-target="#pills-api"><i class="fas fa-code me-2"></i>API</button></li>'
-    api_tab_content = f"""
-        <div class="tab-pane fade" id="pills-api">
-            <div class="glass-card p-4 p-md-5" style="max-width: 800px;">
-                <h5 class="fw-800 text-white mb-4">REST API для розробників</h5>
-                <p class="small text-muted mb-4">Керуйте API ключами для інтеграції вашої CRM з іншими сервісами. Повна документація доступна за посиланням <a href="/api-docs" target="_blank" class="text-info">документація</a>.</p>
-                <div class="mb-4">
-                    <h6 class="fw-bold text-white mb-3">Ваші ключі</h6>
-                    {api_keys_html if api_keys else "<p class='text-muted small mb-4'>API ключі ще не створено. Створіть перший ключ нижче.</p>"}
-                </div>
-                <form action="/admin/create-api-key" method="post" class="d-flex flex-wrap gap-2 align-items-center">
-                    <input type="text" name="name" class="glass-input m-0 flex-grow-1" placeholder="Назва ключа (напр. 'Мій сайт')" required style="max-width: 300px;">
-                    <button type="submit" class="btn-primary-glow px-4 py-2 m-0" style="min-height: 44px;"><i class="fas fa-plus me-2"></i>Створити API ключ</button>
-                </form>
-            </div>
-        </div>"""
+    content = render_template(
+        "app/settings.html", biz=biz, tabs=tabs, selected_tab=selected_tab, feedback=feedback,
+        feedback_error=msg in {"login_exists", "invalid"}, masters=masters, services=services, ratings=ratings,
+        master_user_map=master_user_map, roles=roles, branches=branches, branch_owners=branch_owners, branch_accounts=branch_accounts,
+        can_administer=can_administer, can_manage_branches=can_manage_branches, emails=emails or [""], chat_ids=chat_ids or [""],
+        api_keys=api_keys, assistant_model=biz.ai_model or "llama-3.3-70b-versatile",
+    )
+    return get_layout(content, user, "set")
 
-    if biz.type == 'retail':
-        roles_html = """
-            <option value="Менеджер з продажу">Менеджер з продажу (обробка замовлень)</option>
-            <option value="Кур'єр">Кур'єр (доставка)</option>
-            <option value="Пакувальник">Пакувальник (склад)</option>
-            <option value="Адміністратор">Адміністратор (бачить всі замовлення)</option>
-            <option value="Маркетолог">Маркетолог (аналітика та ШІ)</option>
-            <option value="СЕО">СЕО (повний доступ)</option>
-            <option value="СОО">СОО (повний доступ)</option>
-        """
-    elif biz.type == 'school':
-        roles_html = f"""
-            <option value="Викладач">Викладач (бачить тільки свої групи/записи)</option>
-            <option value="Адміністратор">Адміністратор (бачить всі записи)</option>
-            <option value="Куратор">Куратор курсу</option>
-            <option value="Директор">Директор (повний доступ)</option>
-        """
-    else:
-        roles_html = f"""
-            <option value="{l.get('master_single', 'Майстер')}">{l.get('master_single', 'Майстер')} (бачить тільки свої записи)</option>
-            <option value="Адміністратор">Адміністратор (бачить всі записи)</option>
-            <option value="Маркетолог">Маркетолог (аналітика та ШІ)</option>
-            <option value="СЕО">СЕО (повний доступ)</option>
-            <option value="СОО">СОО (повний доступ)</option>
-        """
 
-    content = f"""
-    <div class="glass-card mb-4 p-2 settings-navigation">
-        <ul class="nav nav-pills" id="pills-tab" role="tablist">
-            <li class="nav-item"><button class="nav-link active rounded-pill px-4 fw-600" data-bs-toggle="pill" data-bs-target="#pills-ai">🤖 ШІ Асистент</button></li>
-            <li class="nav-item"><button class="nav-link rounded-pill px-4 fw-600" data-bs-toggle="pill" data-bs-target="#pills-masters">{l['masters']}</button></li>
-            <li class="nav-item"><button class="nav-link rounded-pill px-4 fw-600" data-bs-toggle="pill" data-bs-target="#pills-services">{l['services']}</button></li>
-            <li class="nav-item"><button class="nav-link rounded-pill px-4 fw-600" data-bs-toggle="pill" data-bs-target="#pills-notifications">🔔 Сповіщення</button></li>
-            {branches_tab_btn}
-            {api_tab_btn}
-        </ul>
-    </div>
-    
-    <div class="tab-content">
-        <div class="tab-pane fade show active" id="pills-ai">
-            <div class="glass-card p-4 p-md-5" style="max-width: 800px;">
-                <form onsubmit="saveForm(event, '/admin/save-prompt')">
-                    <div class="row g-3 mb-4">
-                        <div class="col-md-6"><label class="form-label text-white">Модель ШІ</label><select name="model" class="form-select">{model_options}</select></div>
-                        <div class="col-md-3"><label class="form-label text-white">Температура</label><input name="temp" type="number" step="0.1" min="0" max="1" class="glass-input" value="{biz.ai_temperature}"></div>
-                        <div class="col-md-3"><label class="form-label text-white">Макс. токенів</label><input name="tokens" type="number" class="glass-input" value="{biz.ai_max_tokens}"></div>
-                    </div>
-                    <div class="mb-4">
-                        <label class="form-label text-white">Графік роботи (для ШІ)</label>
-                        <div class="input-group mb-2" style="background: rgba(255,255,255,0.02); border: 0.5px solid var(--glass-border); border-radius: 18px; padding: 4px;">
-                            <select id="wh_days" class="form-select border-0 bg-transparent text-white" style="max-width: 120px;">
-                                <option value="Пн-Нд:">Пн-Нд</option>
-                                <option value="Пн-Пт:">Пн-Пт</option>
-                                <option value="Щодня:">Щодня</option>
-                            </select>
-                            <input type="time" id="wh_start" class="form-control border-0 bg-transparent text-white" value="09:00">
-                            <span class="input-group-text border-0 bg-transparent text-white opacity-50">-</span>
-                            <input type="time" id="wh_end" class="form-control border-0 bg-transparent text-white" value="20:00">
-                            <button type="button" class="btn-glass border-0" onclick="generateWH()"><i class="fas fa-plus"></i></button>
-                        </div>
-                        <input name="working_hours" id="working_hours_input" class="glass-input" value="{biz.working_hours}" placeholder="Напр: Пн-Пт: 09:00-19:00">
-                    </div>
-                    <div class="mb-4">
-                        <label class="form-label text-white">Системна інструкція (Prompt)</label>
-                        <textarea name="prompt" class="glass-input" rows="12" style="font-family: 'Fira Code', monospace; font-size: 13px;">{biz.system_prompt if biz.system_prompt else ""}</textarea>
-                    </div>
-                    <div class="text-end"><button class="btn-primary-glow px-5 py-3"><i class="fas fa-save me-2"></i>Зберегти зміни</button></div>
-                </form>
-            </div>
-        </div>
-        
-        <div class="tab-pane fade" id="pills-masters">
-            <div class="row g-4"> 
-                <div class="col-md-5">
-                    <div class="glass-card p-4">
-                        <h6 class="fw-800 text-white mb-4">Додати {l['master_single']}a</h6>
-                        <form action="/admin/add-master" method="post">
-                            <div class="mb-3"><input name="name" class="glass-input" placeholder="ПІБ" required></div>
-                            <div class="mb-3">
-                                <label class="form-label text-white">Роль / Посада</label>
-                                <select name="emp_role" class="form-select">{roles_html}</select>
-                            </div>
-                            <div class="mb-3"><input name="working_hours" class="glass-input" placeholder="Графік (напр. Пн-Пт: 10:00-18:00)"></div>
-                            <div class="mb-4">
-                                <label class="form-label text-white">Навички / Послуги</label>
-                                <div class="p-3 rounded-4" style="background: rgba(255,255,255,0.02); border: 0.5px solid var(--glass-border); max-height: 200px; overflow-y: auto;">
-                                    {services_checkboxes}
-                                </div>
-                            </div>
-                            <button class="btn-primary-glow w-100 py-3">Додати співробітника</button>
-                        </form>
-                    </div>
-                </div>
-                <div class="col-md-7">
-                    <div class="glass-card p-4">
-                        <h6 class="fw-800 text-white mb-4">Список: {l['masters']}</h6>
-                        <ul class="list-group list-group-flush bg-transparent">{masters_html}</ul>
-                    </div>
-                </div>
-            </div>
-        </div>
-        
-        <div class="tab-pane fade" id="pills-services">
-            <div class="row g-4"> 
-                <div class="col-md-5">
-                    <div class="glass-card p-4">
-                        <h6 class="fw-800 text-white mb-4">Додати {l['service_single']}у</h6>
-                        <form action="/admin/add-service" method="post">
-                            <div class="mb-3"><input name="name" class="glass-input" placeholder="Назва" required></div>
-                            <div class="row g-3 mb-4">
-                                <div class="col-6"><label class="form-label text-white">Ціна (грн)</label><input name="price" type="number" step="0.01" class="glass-input" placeholder="0.00" required></div>
-                                <div class="col-6"><label class="form-label text-white">Тривалість (хв)</label><input name="duration" type="number" class="glass-input" placeholder="60" required></div>
-                            </div>
-                            <button class="btn-primary-glow w-100 py-3">Додати послугу</button>
-                        </form>
-                    </div>
-                </div>
-                <div class="col-md-7">
-                    <div class="glass-card p-4">
-                        <h6 class="fw-800 text-white mb-4">Прайс-лист</h6>
-                        <ul class="list-group list-group-flush bg-transparent">{services_html}</ul>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="tab-pane fade" id="pills-notifications">
-            <div class="glass-card p-4 p-md-5" style="max-width: 800px;">
-                <h5 class="fw-800 text-white mb-4">Сповіщення про нові записи</h5>
-                <p class="small text-muted mb-4">Отримуйте миттєві сповіщення, коли клієнт записується через ШІ-асистента.</p>
-                <form onsubmit="saveForm(event, '/admin/save-notification-settings')">
-                    <div class="mb-4">
-                        <div class="d-flex justify-content-between align-items-center mb-3">
-                            <label class="form-label m-0 text-white">Email для сповіщень</label>
-                            <div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="email_enabled" {email_chk}></div>
-                        </div>
-                        <div id="email-inputs-container">{email_inputs_html}</div>
-                        <button type="button" class="btn-glass py-2 px-4 mt-2" onclick="addEmailInput()"><i class="fas fa-plus me-2 text-primary"></i>Додати Email</button>
-                    </div>
-                    
-                    <div class="p-4 rounded-4 mb-4" style="background: rgba(255,255,255,0.02); border: 0.5px solid var(--glass-border);">
-                        <h6 class="fw-800 text-white mb-4"><i class="fas fa-envelope me-2 text-primary"></i>Налаштування SMTP (Пошта)</h6>
-                        <div class="row g-3 mb-3">
-                            <div class="col-md-8"><label class="form-label text-white">SMTP Сервер</label><input name="smtp_server" class="glass-input" value="{biz.smtp_server or ''}" placeholder="smtp.gmail.com"></div>
-                            <div class="col-md-4"><label class="form-label text-white">Порт</label><input name="smtp_port" type="number" class="glass-input" value="{biz.smtp_port or 587}"></div>
-                        </div>
-                        <div class="row g-3 mb-3">
-                            <div class="col-md-6"><label class="form-label text-white">Користувач</label><input name="smtp_user" class="glass-input" value="{biz.smtp_username or ''}" placeholder="Login / Email"></div>
-                            <div class="col-md-6"><label class="form-label text-white">Пароль</label><input name="smtp_pass" type="password" class="glass-input" value="{biz.smtp_password or ''}" placeholder="••••••••"></div>
-                        </div>
-                        <div class="mb-0">
-                            <label class="form-label text-white">Відправник (Sender Email)</label>
-                            <input name="smtp_sender" class="glass-input" value="{biz.smtp_sender or ''}" placeholder="noreply@yourdomain.com">
-                        </div>
-                    </div>
-
-                    <div class="mb-5">
-                        <div class="d-flex justify-content-between align-items-center mb-3">
-                            <label class="form-label m-0 text-white">Telegram Chat ID для сповіщень</label>
-                            <div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="tg_enabled" {tg_chk}></div>
-                        </div>
-                        <div id="tg-chat-id-inputs-container">{tg_chat_id_inputs_html}</div>
-                        <button type="button" class="btn-glass py-2 px-4 mt-2" onclick="addTgInput()"><i class="fas fa-plus me-2 text-primary"></i>Додати Chat ID</button>
-                    </div>
-                    
-                    <div class="text-end"><button class="btn-primary-glow px-5 py-3"><i class="fas fa-save me-2"></i>Зберегти налаштування</button></div>
-                </form>
-            </div>
-        </div>
-        
-        {branches_tab_content}
-        {api_tab_content}
-        
-        <div class="modal fade" id="createAccountModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered w-full max-w-md mx-auto"><div class="modal-content max-h-85vh overflow-hidden flex-col">
-            <div class="modal-header"><h5 class="modal-title text-white">Акаунт співробітника</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
-            <form action="/admin/create-master-account" method="post" class="d-flex flex-column h-100">
-                <div class="modal-body overflow-y-auto">
-                    <input type="hidden" name="id" id="accMasterId">
-                    <p class="text-muted small mb-4">Створення доступу для: <strong id="accMasterName" class="text-white"></strong></p>
-                    <div class="mb-3"><label class="form-label text-white">Логін (Телефон)</label><input name="login" class="glass-input" placeholder="+380..." required></div>
-                    <div class="mb-0"><label class="form-label text-white">Пароль</label><input name="password" type="password" class="glass-input" placeholder="••••••••" required></div>
-                </div>
-                <div class="modal-footer">
-                    <button class="btn-primary-glow w-100 py-3">Створити акаунт</button>
-                </div>
-            </form>
-        </div></div></div>
-
-        <div class="modal fade" id="apiKeyLogsModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered modal-lg mx-auto"><div class="modal-content max-h-85vh overflow-hidden flex-col">
-            <div class="modal-header"><h5 class="modal-title text-white">Історія запитів: <span id="logKeyName" class="text-primary"></span></h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
-            <div class="modal-body overflow-y-auto">
-                <div class="table-responsive">
-                    <table class="glass-table">
-                        <thead><tr><th>Час</th><th>Метод</th><th>Ендпоінт</th><th>IP</th><th>Статус</th></tr></thead>
-                        <tbody id="apiKeyLogsTableBody">
-                            <tr><td colspan="5" class="text-center py-4 text-muted"><i class="fas fa-spinner fa-spin me-2"></i>Завантаження...</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div></div></div>
-    </div>"""
-    scripts = """
-    <script>
-    function generateWH() { 
-        const days = document.getElementById('wh_days').value;
-        const start = document.getElementById('wh_start').value;
-        const end = document.getElementById('wh_end').value;
-        if(start && end) { 
-            let input = document.getElementById('working_hours_input');
-            let current = input.value.trim();
-            let addition = `${days} ${start}-${end}`;
-            if (current) { input.value = current + ', ' + addition; }
-            else { input.value = addition; }
-        }
-    } 
-    async function saveForm(event, url) {
-        event.preventDefault();
-        const form = event.target;
-        const formData = new FormData(form);
-        const btn = form.querySelector('button[type="submit"], button:not([type])');
-        const originalText = btn.innerHTML;
-        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Збереження...';
-        btn.disabled = true;
-
-        try {
-            const response = await fetch(url, {
-                method: 'POST',
-                body: formData
-            });
-            const data = await response.json();
-
-            if (data.ok) {
-                showToast('Налаштування успішно збережено!');
-            } else {
-                showToast(data.msg || 'Сталася помилка', 'error');
-            }
-        } catch (e) {
-            showToast('Помилка мережі', 'error');
-        } finally {
-            btn.innerHTML = originalText;
-            btn.disabled = false;
-        }
-    }
-    function addEmailInput() {
-        const container = document.getElementById('email-inputs-container');
-        const newDiv = document.createElement('div');
-        newDiv.className = 'input-group mb-2';
-        newDiv.innerHTML = `<input name="email" type="email" class="glass-input" style="border-radius: 12px 0 0 12px;" placeholder="example@email.com"><button class="btn btn-glass" style="border-radius: 0 12px 12px 0;" type="button" onclick="this.parentElement.remove()"><i class="fas fa-times text-danger"></i></button>`;
-        container.appendChild(newDiv);
-    }
-    function addTgInput() {
-        const container = document.getElementById('tg-chat-id-inputs-container');
-        const newDiv = document.createElement('div');
-        newDiv.className = 'input-group mb-2';
-        newDiv.innerHTML = `<input name="tg_chat_id" class="glass-input" style="border-radius: 12px 0 0 12px;" placeholder="Наприклад: -100123456789"><button class="btn btn-glass" style="border-radius: 0 12px 12px 0;" type="button" onclick="this.parentElement.remove()"><i class="fas fa-times text-danger"></i></button>`;
-        container.appendChild(newDiv);
-    }
-    function createMasterAccount(id, name) {
-        document.getElementById('accMasterId').value = id;
-        document.getElementById('accMasterName').innerText = name;
-        bootstrap.Modal.getOrCreateInstance(document.getElementById('createAccountModal')).show();
-    }
-    
-    async function showApiKeyLogs(keyId, keyName) {
-        document.getElementById('logKeyName').innerText = keyName;
-        const tbody = document.getElementById('apiKeyLogsTableBody');
-        tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-muted"><i class="fas fa-spinner fa-spin me-2"></i>Завантаження...</td></tr>';
-        
-        bootstrap.Modal.getOrCreateInstance(document.getElementById('apiKeyLogsModal')).show();
-        
-        try {
-            const res = await fetch(`/admin/api/api-key-logs/${keyId}`);
-            const logs = await res.json();
-            
-            if (logs.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-muted">Історія запитів порожня</td></tr>';
-                return;
-            }
-            
-            tbody.innerHTML = logs.map(log => {
-                let statusBadge = log.status_code >= 200 && log.status_code < 300 
-                    ? `<span class="badge bg-success bg-opacity-10 text-success">${log.status_code}</span>`
-                    : `<span class="badge bg-danger bg-opacity-10 text-danger">${log.status_code}</span>`;
-                let methodColor = log.method === 'GET' ? 'text-info' : (log.method === 'POST' ? 'text-success' : (log.method === 'DELETE' ? 'text-danger' : 'text-warning'));
-                return `<tr>
-                    <td class="text-muted small">${log.time}</td>
-                    <td class="fw-bold ${methodColor}">${log.method}</td>
-                    <td><code class="text-white-50 bg-transparent p-0">${log.endpoint}</code></td>
-                    <td class="text-muted small">${log.ip_address || '-'}</td>
-                    <td>${statusBadge}</td>
-                </tr>`;
-            }).join('');
-        } catch (e) {
-            tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-danger">Помилка завантаження історії</td></tr>';
-        }
-    }
-    </script>
-    """
-    return get_layout(content, user, "set", scripts)
 
 @router.get("/generator", response_class=HTMLResponse)
 async def prompt_generator_page(user: User = Depends(get_current_user)):
@@ -941,7 +498,7 @@ async def add_master(
     await db.commit()
     await log_action(db, user.business_id, user.id, "Додано співробітника", f"Додано співробітника '{name}' з роллю '{emp_role}'.")
 
-    return RedirectResponse("/admin/settings?msg=added", status_code=303)
+    return RedirectResponse("/admin/settings?tab=team&msg=added", status_code=303)
 
 
 @router.post("/delete-master")
@@ -956,7 +513,7 @@ async def delete_master(id: int = Form(...), user: User = Depends(get_current_us
         await db.commit()
         await log_action(db, user.business_id, user.id, "Видалено співробітника", f"Видалено співробітника '{master_to_delete.name}'.")
 
-    return RedirectResponse("/admin/settings?msg=deleted", status_code=303)
+    return RedirectResponse("/admin/settings?tab=team&msg=deleted", status_code=303)
 
 
 SERVICE_EDIT_ROLES = {"owner", "superadmin", "admin"}
@@ -1060,14 +617,14 @@ async def create_master_account(
     if master and master.business_id == user.business_id:
         existing_user = await db.scalar(select(User).where(User.username == login))
         if existing_user:
-            return RedirectResponse("/admin/settings?msg=login_exists", status_code=303)
+            return RedirectResponse("/admin/settings?tab=team&msg=login_exists", status_code=303)
 
         new_user = User(username=login, password=await run_in_threadpool(hash_password, password), role="master", business_id=user.business_id, master_id=master.id)
         db.add(new_user)
         await db.commit()
         await log_action(db, user.business_id, user.id, "Створено акаунт співробітника", f"Створено акаунт для '{master.name}' з логіном '{login}'.")
 
-    return RedirectResponse("/admin/settings?msg=added", status_code=303)
+    return RedirectResponse("/admin/settings?tab=team&msg=added", status_code=303)
 
 
 @router.post("/add-branch")
@@ -1085,7 +642,7 @@ async def add_branch(
 
     existing_user = await db.scalar(select(User).where(User.username == login))
     if existing_user:
-        return RedirectResponse("/admin/settings?msg=login_exists", status_code=303)
+        return RedirectResponse("/admin/settings?tab=branches&msg=login_exists", status_code=303)
 
     new_branch = Business(
         name=name, 
@@ -1106,7 +663,7 @@ async def add_branch(
     await db.commit()
     await log_action(db, user.business_id, user.id, "Створено філію", f"Створено філію '{name}' з логіном '{login}'.")
 
-    return RedirectResponse("/admin/settings?msg=branch_added", status_code=303)
+    return RedirectResponse("/admin/settings?tab=branches&msg=branch_added", status_code=303)
 
 
 @router.post("/delete-branch")
@@ -1140,7 +697,7 @@ async def delete_branch(id: int = Form(...), user: User = Depends(get_current_us
         await db.commit()
         await log_action(db, user.business_id, user.id, "Видалено філію", f"Видалено філію '{branch_to_delete.name}'.")
 
-    return RedirectResponse("/admin/settings?msg=branch_deleted", status_code=303)
+    return RedirectResponse("/admin/settings?tab=branches&msg=branch_deleted", status_code=303)
 
 
 @router.get("/switch-to-branch/{branch_id}")
@@ -1231,7 +788,7 @@ async def create_first_api_key(name: str = Form(...), user: User = Depends(get_c
     db.add(new_api_key)
     await db.commit()
     
-    return RedirectResponse("/admin/settings?msg=API+ключ+створено!+Скопіюйте+його+з+поля+вище.", status_code=303)
+    return RedirectResponse("/admin/settings?tab=api&msg=API+ключ+створено!+Скопіюйте+його+з+поля+вище.", status_code=303)
 
 
 @router.post("/toggle-api-key")
@@ -1247,7 +804,7 @@ async def toggle_api_key(id: int = Form(...), user: User = Depends(get_current_u
         state = "увімкнено" if api_key.is_active else "вимкнено"
         await log_action(db, user.business_id, user.id, "Зміна статусу API ключа", f"API ключ '{api_key.name}' {state}.")
 
-    return RedirectResponse("/admin/settings?msg=saved", status_code=303)
+    return RedirectResponse("/admin/settings?tab=api&msg=saved", status_code=303)
 
 
 @router.post("/delete-api-key")
@@ -1262,7 +819,7 @@ async def delete_api_key(id: int = Form(...), user: User = Depends(get_current_u
         await db.commit()
         await log_action(db, user.business_id, user.id, "Видалено API ключ", f"API ключ '{key_name}' видалено остаточно.")
 
-    return RedirectResponse("/admin/settings?msg=deleted", status_code=303)
+    return RedirectResponse("/admin/settings?tab=api&msg=deleted", status_code=303)
 
 @router.get("/api/api-key-logs/{key_id}")
 async def get_api_key_logs(key_id: int, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
@@ -1281,10 +838,10 @@ async def get_api_key_logs(key_id: int, user: User = Depends(get_current_user), 
     )).scalars().all()
     
     return [{
-        "endpoint": html.escape(l.endpoint),
-        "method": html.escape(l.method),
+        "endpoint": l.endpoint,
+        "method": l.method,
         "status_code": l.status_code,
-        "ip_address": html.escape(l.ip_address) if l.ip_address else "-",
+        "ip_address": l.ip_address or "-",
         "time": l.created_at.strftime('%d.%m.%Y %H:%M:%S')
     } for l in logs]
 
@@ -1510,174 +1067,12 @@ async def delete_product(id: int = Form(...), user: User = Depends(get_current_u
     return RedirectResponse("/admin/finance?msg=deleted", status_code=303)
 
 @router.get("/chats", response_class=HTMLResponse)
-async def chats_page(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    if not user or user.role not in ["owner", "admin", "manager", "master"]: return RedirectResponse("/", status_code=303)
-    
-    content = f"""
-    <div class="glass-card p-0 overflow-hidden chat-workspace">
-        <!-- Sidebar List -->
-        <div class="chat-sidebar">
-            <div class="p-3 border-bottom" style="border-color: var(--glass-border) !important;">
-                <h5 class="fw-800 text-white m-0"><i class="fas fa-comments text-primary me-2"></i>Діалоги</h5>
-            </div>
-            <div id="chat-list" class="overflow-auto flex-grow-1 p-3 d-flex flex-column gap-2" style="scrollbar-width: none;">
-                <div class="text-center p-4 text-muted small"><i class="fas fa-spinner fa-spin mb-2"></i><br>Завантаження...</div>
-            </div>
-        </div>
-        
-        <!-- Main Chat Window -->
-        <div class="chat-thread">
-            <!-- Chat Header -->
-            <div id="chat-header" class="p-3 border-bottom d-flex align-items-center justify-content-between" style="border-color: var(--glass-border) !important; background: rgba(255,255,255,0.02);">
-                <div class="d-flex align-items-center gap-2">
-                    <div id="chat-avatar" class="rounded-circle align-items-center justify-content-center fw-bold" hidden><i class="fas fa-user" aria-hidden="true"></i></div>
-                    <div>
-                        <h6 id="chat-title" class="fw-800 text-white m-0">Оберіть діалог</h6>
-                        <small id="chat-subtitle" class="text-muted">Зі списку діалогів</small>
-                    </div>
-                </div>
-                <div id="chat-actions" style="display: none;">
-                    <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-3 py-2" id="chat-source-badge"></span>
-                </div>
-            </div>
-            
-            <!-- Chat Messages -->
-            <div id="chat-messages" class="flex-grow-1 p-3 overflow-auto d-flex flex-column gap-3">
-                <div class="text-center m-auto text-muted opacity-50">
-                    <i class="fas fa-comment-dots fa-4x mb-3"></i>
-                    <h5 class="fw-bold">Тут буде історія листування</h5>
-                </div>
-            </div>
-            
-            <!-- Input Area -->
-            <div id="chat-input-area" class="p-3 border-top" style="border-color: var(--glass-border) !important; background: rgba(255,255,255,0.02); display: none;">
-                <form id="chat-form" class="d-flex gap-2" onsubmit="sendChatMessage(event)">
-                    <input type="hidden" id="current_session_id">
-                    <input type="text" id="message_input" class="glass-input" aria-label="Повідомлення" placeholder="Повідомлення" autocomplete="off" required>
-                    <button type="submit" class="btn-primary-glow" aria-label="Надіслати"><i class="fas fa-paper-plane" aria-hidden="true"></i></button>
-                </form>
-            </div>
-        </div>
-    </div>
-    """
-    scripts = """
-    <script>
-    let activeSessionId = null;
-    
-    async function loadSessions() {
-        try {
-            const res = await fetch('/admin/api/chat-sessions');
-            const data = await res.json();
-            const list = document.getElementById('chat-list');
-            list.innerHTML = '';
-            
-            if(data.length === 0) {
-                list.innerHTML = '<div class="text-center p-4 text-muted small">Немає активних діалогів</div>';
-                return;
-            }
-            
-            data.forEach(s => {
-                const isTg = s.source.includes('Telegram');
-                const icon = isTg ? '<i class="fab fa-telegram text-info"></i>' : '<i class="fas fa-globe text-primary"></i>';
-                const activeClass = s.id === activeSessionId ? 'active' : '';
-                
-                const item = document.createElement('button');
-                item.type = 'button';
-                item.className = 'chat-list-item ' + activeClass;
-                item.setAttribute('aria-pressed', String(s.id === activeSessionId));
-                item.innerHTML = `
-                    <div class="d-flex justify-content-between align-items-center mb-1">
-                        <span class="fw-bold text-white text-truncate">${icon} Клієнт</span>
-                        <span class="small text-muted" style="font-size: 10px;"></span>
-                    </div>
-                    <div class="small text-muted text-truncate" data-i18n-ignore></div>`;
-                item.querySelector('.small').textContent = s.time;
-                item.lastElementChild.textContent = s.text;
-                item.addEventListener('click', () => openChat(s.id, s.source));
-                list.appendChild(item);
-            });
-        } catch(e) {
-            console.error('Error loading sessions', e);
-            const list = document.getElementById('chat-list');
-            if (!list.querySelector('.chat-list-item')) list.innerHTML = '<div class="p-3 text-danger" role="status">Помилка завантаження</div>';
-        }
-    }
-    
-    async function openChat(sessionId, source) {
-        activeSessionId = sessionId;
-        document.getElementById('current_session_id').value = sessionId;
-        document.getElementById('chat-avatar').hidden = false;
-        document.getElementById('chat-title').innerText = 'Діалог з клієнтом';
-        document.getElementById('chat-subtitle').innerText = 'ID: ' + sessionId.substring(0, 12) + '...';
-        
-        const badge = document.getElementById('chat-source-badge');
-        badge.innerHTML = source.includes('Telegram') ? '<i class="fab fa-telegram me-1"></i> Telegram' : '<i class="fas fa-globe me-1"></i> Віджет';
-        document.getElementById('chat-actions').style.display = 'block';
-        document.getElementById('chat-input-area').style.display = 'block';
-        if (matchMedia('(max-width: 700px)').matches) document.getElementById('chat-header').scrollIntoView({block: 'start'});
-        
-        loadSessions(); // Re-render list to highlight active
-        
-        const msgContainer = document.getElementById('chat-messages');
-        msgContainer.innerHTML = '<div class="text-center m-auto text-muted"><i class="fas fa-spinner fa-spin fa-2x mb-2"></i></div>';
-        
-        try {
-            const res = await fetch(`/admin/api/chat-history/${encodeURIComponent(sessionId)}`);
-            const messages = await res.json();
-            if (sessionId !== activeSessionId) return;
-            msgContainer.innerHTML = '';
-            
-            messages.forEach(m => {
-                const isUser = m.role === 'user';
-                const align = isUser ? 'align-self-start' : 'align-self-end';
-                const bubbleClass = isUser ? 'user' : 'assistant';
-                const senderName = isUser ? 'Клієнт' : 'AI / Менеджер';
-                
-                const row = document.createElement('div');
-                row.className = 'chat-message d-flex flex-column ' + align;
-                row.innerHTML = `
-                    <span class="small text-muted mb-1 px-2"></span>
-                    <div class="chat-bubble ${bubbleClass}" data-i18n-ignore></div>`;
-                row.firstElementChild.textContent = senderName + ' • ' + m.time;
-                row.lastElementChild.textContent = m.content;
-                msgContainer.appendChild(row);
-            });
-            msgContainer.scrollTop = msgContainer.scrollHeight;
-        } catch(e) {
-            if (sessionId === activeSessionId) msgContainer.innerHTML = '<div class="text-center text-danger">Помилка завантаження</div>';
-        }
-    }
-    
-    async function sendChatMessage(e) {
-        e.preventDefault();
-        const input = document.getElementById('message_input');
-        const sessionId = document.getElementById('current_session_id').value;
-        const text = input.value.trim();
-        if(!text) return;
-        
-        input.value = '';
-        const msgContainer = document.getElementById('chat-messages');
-        msgContainer.innerHTML += `
-        <div class="chat-message d-flex flex-column align-self-end">
-            <span class="small text-muted mb-1 px-2" style="font-size: 10px;">Ви • Щойно</span>
-            <div class="chat-bubble assistant" data-i18n-ignore></div>
-        </div>`;
-        msgContainer.lastElementChild.querySelector(".chat-bubble").textContent = text;
-        msgContainer.scrollTop = msgContainer.scrollHeight;
-        
-        let f = new FormData();
-        f.append('session_id', sessionId);
-        f.append('message', text);
-        await fetch('/admin/api/chat-send', {method: 'POST', body: f});
-    }
-    
-    document.addEventListener('DOMContentLoaded', () => {
-        loadSessions();
-        setInterval(loadSessions, 15000); // Auto-refresh list
-    });
-    </script>
-    """
-    return get_layout(content, user, "chats", scripts)
+async def chats_page(user: User = Depends(get_current_user)):
+    if not user or not user.business or user.role not in {"owner", "admin", "manager", "master"}:
+        return RedirectResponse("/", status_code=303)
+    content = render_template("app/chats.html", business_name=user.business.name)
+    return get_layout(content, user, "chats")
+
 
 @router.get("/api/chat-sessions")
 async def api_chat_sessions(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):

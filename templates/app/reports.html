@@ -1,64 +1,83 @@
-<link rel="stylesheet" href="/static/v2/reports.css?v=visual">
-<section class="glass-card report-header">
-  <div class="report-intro">
-    <div><h1>Звіт за записами</h1><p>Дохід, послуги та робота команди за обраний період.</p></div>
-    {% if not error %}<a class="btn-glass px-3 py-2" href="/admin/reports/export?start={{ start }}&amp;end={{ end }}{% if specialist is not none %}&amp;specialist={{ specialist }}{% endif %}">Завантажити CSV</a>{% endif %}
+{% from "app/workday-heading.html" import workday_heading %}
+{% macro visit_rows(rows, name_label) %}
+<ul class="report-rows">
+  {% for row in rows %}
+  <li>
+    <strong {% if row.name %}data-i18n-ignore{% endif %}>{{ row.name or name_label }}</strong>
+    <dl>
+      <div><dt>Записів</dt><dd>{{ row.total }}</dd></div>
+      <div><dt>Завершено</dt><dd>{{ row.completed }}</dd></div>
+      <div><dt>Дохід</dt><dd>{{ '%.2f'|format(row.revenue or 0) }} ₴</dd></div>
+    </dl>
+  </li>
+  {% endfor %}
+</ul>
+{% endmacro %}
+<link rel="stylesheet" href="/static/v2/reports.css?v=sections">
+<div class="dayboard report-workspace">
+  {% if error %}
+    {{ workday_heading('Звіти', business_name) }}
+  {% else %}
+    {% call workday_heading('Звіти', business_name) %}
+      <a class="board-btn board-primary" href="/admin/reports/export?start={{ start }}&amp;end={{ end }}{% if specialist is not none %}&amp;specialist={{ specialist }}{% endif %}"><i class="fas fa-download" aria-hidden="true"></i> <span>Завантажити CSV</span></a>
+    {% endcall %}
+  {% endif %}
+  <section class="board-panel report-panel" aria-labelledby="report-range">
+    <header class="board-panel-head"><h2 id="report-range">Період звіту</h2></header>
+    <nav class="report-presets range-tabs" aria-label="Швидкий вибір періоду">
+      {% for label, first, last in presets %}<a href="?start={{ first }}&amp;end={{ last }}{% if specialist is not none %}&amp;specialist={{ specialist }}{% endif %}" {% if first == start and last == end %}aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
+    </nav>
+    <form class="report-filters" method="get" action="/admin/reports">
+      <label><span>Від</span><input id="report-start" name="start" type="date" value="{{ start }}" required></label>
+      <label><span>До</span><input id="report-end" name="end" type="date" value="{{ end }}" required></label>
+      <label><span>Спеціаліст</span>
+        <select id="report-specialist" name="specialist">
+          <option value="0">Уся команда</option>
+          {% for member in specialists %}<option data-i18n-ignore value="{{ member.id }}"{% if member.id == specialist %} selected{% endif %}>{{ member.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <button class="board-btn board-primary">Застосувати</button>
+    </form>
+    {% if error %}<p class="report-error" role="alert">{{ error }}</p>{% endif %}
+  </section>
+  {% if not error %}
+  <div class="board-metrics report-metrics">
+    {% for label, value, icon in metrics %}
+    <article class="board-metric"><div><i class="fas {{ icon }}" aria-hidden="true"></i><span>{{ label }}</span></div><strong>{{ value }}</strong></article>
+    {% endfor %}
   </div>
-  <nav class="report-presets" aria-label="Швидкий вибір періоду">
-    {% for label, first, last in presets %}<a href="?start={{ first }}&amp;end={{ last }}{% if specialist is not none %}&amp;specialist={{ specialist }}{% endif %}" {% if first == start and last == end %}aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
-  </nav>
-  <form class="report-filters" method="get" action="/admin/reports">
-    <div><label class="form-label" for="report-start">Від</label><input class="form-control" id="report-start" name="start" type="date" value="{{ start }}" required></div>
-    <div><label class="form-label" for="report-end">До</label><input class="form-control" id="report-end" name="end" type="date" value="{{ end }}" required></div>
-    <div><label class="form-label" for="report-specialist">Спеціаліст</label>
-      <select class="form-select" id="report-specialist" name="specialist">
-        <option value="0">Уся команда</option>
-        {% for member in specialists %}<option value="{{ member.id }}" {% if member.id == specialist %}selected{% endif %}>{{ member.name }}</option>{% endfor %}
-      </select>
-    </div>
-    <button class="btn-grad">Застосувати</button>
-  </form>
-  {% if error %}<p class="text-danger mt-3 mb-0" role="alert">{{ error }}</p>{% endif %}
-</section>
-{% if not error %}
-<div class="dashboard-stats">
-  {% for label, value in metrics %}<article class="stat-card p-3"><div><p class="stat-label">{{ label }}</p><strong class="stat-value">{{ value }}</strong></div></article>{% endfor %}
-</div>
-{% if services %}
-<div class="report-insights">
-  <section class="glass-card report-panel">
-    <h2>Динаміка доходу</h2>
-    <p><span>{% if trend_weekly %}За тижнями{% else %}За днями{% endif %}</span> · <span>Лише завершені записи</span></p>
-    <div class="report-trend" tabindex="0">
-      {% for label, amount, percent in trend %}
-        <div class="report-bar"><span>{{ label }}</span><meter min="0" max="100" value="{{ percent }}" aria-hidden="true"></meter><strong>{{ '%.2f' | format(amount) }} ₴</strong></div>
-      {% endfor %}
-    </div>
-  </section>
-  <section class="glass-card report-panel">
-    <h2>Результати команди</h2>
-    <div class="table-responsive"><table class="table">
-      <thead><tr><th>Спеціаліст</th><th>Записів</th><th>Завершено</th><th>Дохід, ₴</th></tr></thead>
-      <tbody>{% for row in team %}<tr><td>{{ row.name or 'Без спеціаліста' }}</td><td>{{ row.total }}</td><td>{{ row.completed }}</td><td>{{ '%.2f' | format(row.revenue or 0) }}</td></tr>{% endfor %}</tbody>
-    </table></div>
-  </section>
-</div>
-{% endif %}
-<section class="glass-card p-4 mb-4">
-  <h2 class="h5">Послуги за період</h2>
   {% if services %}
-  <div class="table-responsive"><table class="table"><thead><tr><th>Послуга</th><th>Записів</th><th>Завершено</th><th>Дохід, ₴</th></tr></thead>
-    <tbody>{% for row in services %}<tr><td>{{ row.name }}</td><td>{{ row.total }}</td><td>{{ row.completed }}</td><td>{{ '%.2f' | format(row.revenue) }}</td></tr>{% endfor %}</tbody>
-  </table></div>
-  {% else %}<p class="text-muted mb-0">За цей період записів немає.</p>{% endif %}
-</section>
-<section class="glass-card p-4">
-  <h2 class="h5">Товари, яких залишилося 5 або менше</h2>
-  {% if stock %}
-  <div class="table-responsive"><table class="table"><thead><tr><th>Товар</th><th>Артикул</th><th>Залишок</th></tr></thead>
-    <tbody>{% for product in stock %}<tr><td>{{ product.name }}</td><td>{{ product.sku or '—' }}</td><td>{{ product.stock }}</td></tr>{% endfor %}</tbody>
-  </table></div>
-  {% else %}<p class="text-muted mb-0">Товарів із таким залишком немає.</p>{% endif %}
-  <a href="/admin/finance">Відкрити склад ↗</a>
-</section>
-{% endif %}
+  <div class="report-insights">
+    <section class="board-panel" aria-labelledby="report-trend-title">
+      <header class="board-panel-head"><h2 id="report-trend-title">Динаміка доходу</h2><i class="fas fa-chart-line" aria-hidden="true"></i></header>
+      <p class="report-note"><span>{% if trend_weekly %}За тижнями{% else %}За днями{% endif %}</span> · <span>Лише завершені записи</span></p>
+      <div class="report-trend" tabindex="0" aria-labelledby="report-trend-title">
+        {% for label, amount, percent in trend %}
+          <div class="report-bar"><span>{{ label }}</span><meter min="0" max="100" value="{{ percent }}" aria-hidden="true"></meter><strong>{{ '%.2f'|format(amount) }} ₴</strong></div>
+        {% endfor %}
+      </div>
+    </section>
+    <section class="board-panel" aria-labelledby="report-team-title">
+      <header class="board-panel-head"><h2 id="report-team-title">Результати команди</h2><i class="fas fa-user-group" aria-hidden="true"></i></header>
+      {{ visit_rows(team, 'Без спеціаліста') }}
+    </section>
+  </div>
+  {% endif %}
+  <section class="board-panel report-panel" aria-labelledby="report-services-title">
+    <header class="board-panel-head"><h2 id="report-services-title">Послуги за період</h2><i class="fas fa-tags" aria-hidden="true"></i></header>
+    {% if services %}{{ visit_rows(services, 'Послуга') }}{% else %}<p class="report-note report-empty">За цей період записів немає.</p>{% endif %}
+  </section>
+  <section class="board-panel" aria-labelledby="report-stock-title">
+    <header class="board-panel-head"><h2 id="report-stock-title">Товари, яких залишилося 5 або менше</h2><i class="fas fa-boxes-stacked" aria-hidden="true"></i></header>
+    {% if stock %}
+    <ul class="report-rows report-stock">
+      {% for product in stock %}
+      <li><div><strong data-i18n-ignore>{{ product.name }}</strong>{% if product.sku %}<small data-i18n-ignore>{{ product.sku }}</small>{% endif %}</div>
+        <dl><div><dt>Залишок</dt><dd>{{ '%g'|format(product.stock) }}</dd></div></dl></li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="report-note report-empty">Товарів із таким залишком немає.</p>{% endif %}
+    <a class="board-tail-link" href="/admin/finance"><span>Відкрити склад</span><i class="fas fa-arrow-right" aria-hidden="true"></i></a>
+  </section>
+  {% endif %}
+</div>

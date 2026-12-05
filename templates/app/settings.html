@@ -1,0 +1,203 @@
+{% from "app/workday-heading.html" import workday_heading %}
+{% macro panel(title, icon) %}
+<section class="board-panel settings-panel">
+  <header class="board-panel-head"><h2>{{ title }}</h2><i class="fas {{ icon }}" aria-hidden="true"></i></header>
+  {{ caller() }}
+</section>
+{% endmacro %}
+{% macro recipient(name, label, value='', type='text') %}
+<div class="settings-recipient">
+  <input name="{{ name }}" type="{{ type }}" value="{{ value }}" aria-label="{{ label }}">
+  <button type="button" class="board-btn settings-icon" data-remove-recipient aria-label="Видалити" title="Видалити"><i class="fas fa-xmark" aria-hidden="true"></i></button>
+</div>
+{% endmacro %}
+<link rel="stylesheet" href="/static/v2/settings.css?v=1">
+<script src="/static/saas/settings.js?v=1" defer></script>
+<div class="dayboard settings-workspace">
+  {{ workday_heading('Налаштування', biz.name) }}
+  {% if feedback %}<p class="settings-feedback{% if feedback_error %} is-error{% endif %}" role="{{ 'alert' if feedback_error else 'status' }}">{{ feedback }}</p>{% endif %}
+  {% if master %}
+  {% call panel('Мій профіль', 'fa-user') %}
+  <form class="settings-form" method="post" action="/admin/update-master-profile">
+    <label><span>Ім'я</span><input value="{{ master.name }}" readonly data-i18n-ignore></label>
+    <label><span>Токен особистого бота</span><input name="bot_token" type="password" value="{{ master.personal_bot_token or '' }}" autocomplete="off"></label>
+    <p class="settings-note"><a href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer">@BotFather</a></p>
+    <code class="settings-webhook" data-i18n-ignore>{{ webhook }}</code>
+    <label><span>Новий пароль</span><input name="new_password" type="password" autocomplete="new-password" placeholder="Залиште пустим, щоб не змінювати"></label>
+    <button class="board-btn board-primary" type="submit">Зберегти зміни</button>
+  </form>
+  {% endcall %}
+  {% else %}
+  <nav class="settings-tabs" aria-label="Розділи налаштувань">
+    {% for key, label, icon in tabs %}
+    <a class="board-btn" href="/admin/settings?tab={{ key }}"{% if selected_tab == key %} aria-current="page"{% endif %}><i class="fas {{ icon }}" aria-hidden="true"></i><span>{{ label }}</span></a>
+    {% endfor %}
+    <a class="board-btn" href="/admin/services"><i class="fas fa-tags" aria-hidden="true"></i><span>Послуги</span></a>
+  </nav>
+
+  {% if selected_tab == 'ai' %}
+  {% call panel('ШІ Асистент', 'fa-wand-magic-sparkles') %}
+  <form class="settings-form" method="post" action="/admin/save-prompt" data-settings-form>
+    <div class="settings-grid settings-ai-grid">
+      <label><span>Модель ШІ</span><select name="model"><option value="{{ assistant_model }}" data-i18n-ignore>{{ assistant_model }}</option>{% if assistant_model != 'llama-3.3-70b-versatile' %}<option value="llama-3.3-70b-versatile">Llama 3.3 70B</option>{% endif %}</select></label>
+      <label><span>Температура</span><input name="temp" type="number" step="0.1" min="0" max="1" value="{{ biz.ai_temperature if biz.ai_temperature is not none else '' }}"></label>
+      <label><span>Макс. токенів</span><input name="tokens" type="number" min="1" value="{{ biz.ai_max_tokens if biz.ai_max_tokens is not none else '' }}"></label>
+    </div>
+    <fieldset class="settings-group">
+      <legend>Графік роботи (для ШІ)</legend>
+      <div class="settings-grid settings-hours">
+        <label><span>Дні</span><select id="wh_days"><option value="Пн-Нд:">Пн-Нд</option><option value="Пн-Пт:">Пн-Пт</option><option value="Щодня:">Щодня</option></select></label>
+        <label><span>Від</span><input type="time" id="wh_start" value="09:00"></label>
+        <label><span>До</span><input type="time" id="wh_end" value="20:00"></label>
+        <button class="board-btn" type="button" data-add-hours><i class="fas fa-plus" aria-hidden="true"></i><span>Додати до графіка</span></button>
+      </div>
+      <label><span>Графік роботи</span><input name="working_hours" id="working_hours_input" value="{{ biz.working_hours or '' }}"></label>
+    </fieldset>
+    <label><span>Системна інструкція (Prompt)</span><textarea name="prompt" rows="8">{{ biz.system_prompt or '' }}</textarea></label>
+    <button class="board-btn board-primary" type="submit">Зберегти зміни</button>
+    <p class="settings-feedback" data-settings-feedback role="status" hidden></p>
+  </form>
+  {% endcall %}
+  {% elif selected_tab == 'team' %}
+  <div class="settings-directory">
+    {% call panel('Команда', 'fa-user-group') %}
+    <ul class="settings-items">
+      {% for specialist in masters %}
+      <li class="settings-item">
+        <div><strong data-i18n-ignore>{{ specialist.name }}</strong><small data-i18n-ignore>{{ specialist.role or '' }}</small>
+          {% if specialist.working_hours %}<small data-i18n-ignore>{{ specialist.working_hours }}</small>{% endif %}
+          {% if specialist.services %}<small data-i18n-ignore>{{ specialist.services|map(attribute='name')|join(', ') }}</small>{% endif %}
+          {% if specialist.id in master_user_map %}<small data-i18n-ignore>{{ master_user_map[specialist.id] }}</small>{% endif %}
+          {% if specialist.id in ratings %}<small class="settings-rating"><i class="fas fa-star" aria-hidden="true"></i> {{ ratings[specialist.id][0] }} ({{ ratings[specialist.id][1] }})</small>{% endif %}
+        </div>
+        <div class="settings-actions">
+          {% if can_administer and specialist.id not in master_user_map %}<button class="board-btn settings-icon" type="button" data-master-account='{{ [specialist.id, specialist.name]|tojson }}' aria-label="Створити акаунт" title="Створити акаунт"><i class="fas fa-user-plus" aria-hidden="true"></i></button>{% endif %}
+          <form action="/admin/delete-master" method="post" data-confirm="Видалити співробітника?"><input type="hidden" name="id" value="{{ specialist.id }}"><button class="board-btn settings-icon settings-danger" type="submit" aria-label="Видалити" title="Видалити"><i class="fas fa-trash" aria-hidden="true"></i></button></form>
+        </div>
+      </li>
+      {% else %}<li class="settings-empty">Співробітників ще немає.</li>
+      {% endfor %}
+    </ul>
+    {% endcall %}
+    {% call panel('Додати співробітника', 'fa-user-plus') %}
+    <form class="settings-form" action="/admin/add-master" method="post">
+      <label><span>ПІБ</span><input name="name" required></label>
+      <label><span>Роль / Посада</span><select name="emp_role">{% for value, label in roles %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+      <label><span>Графік роботи</span><input name="working_hours"></label>
+      {% if services %}
+      <fieldset class="settings-group settings-checklist">
+        <legend>Навички / Послуги</legend>
+        {% for service in services %}<label class="settings-check"><input type="checkbox" name="services" value="{{ service.id }}"><span data-i18n-ignore>{{ service.name }}</span></label>{% endfor %}
+      </fieldset>
+      {% endif %}
+      <button class="board-btn board-primary" type="submit">Додати співробітника</button>
+    </form>
+    {% endcall %}
+  </div>
+  {% if can_administer %}
+  <div class="modal fade" id="createAccountModal" tabindex="-1" aria-labelledby="create-account-title"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title" id="create-account-title">Акаунт співробітника</h5><button type="button" class="btn-close" aria-label="Закрити" data-bs-dismiss="modal"></button></div>
+    <form class="settings-modal-form" action="/admin/create-master-account" method="post">
+      <div class="modal-body settings-form">
+        <input type="hidden" name="id" id="accMasterId">
+        <p id="accMasterName" data-i18n-ignore></p>
+        <label><span>Логін (Телефон)</span><input name="login" required></label>
+        <label><span>Пароль</span><input name="password" type="password" autocomplete="new-password" required></label>
+      </div>
+      <div class="modal-footer"><button class="board-btn board-primary" type="submit">Створити акаунт</button></div>
+    </form>
+  </div></div></div>
+  {% endif %}
+  {% elif selected_tab == 'notifications' %}
+  {% call panel('Сповіщення про нові записи', 'fa-bell') %}
+    <form class="settings-form" action="/admin/save-notification-settings" method="post" data-settings-form>
+      <fieldset class="settings-group" data-recipients>
+        <legend>Email для сповіщень</legend>
+        <label class="settings-check"><input type="checkbox" name="email_enabled" value="true" {% if biz.email_notifications_enabled %}checked{% endif %}><span>Увімкнути</span></label>
+        <div data-recipient-list>{% for email in emails %}{{ recipient('email', 'Email для сповіщень', email, 'email') }}{% endfor %}</div>
+        <template>{{ recipient('email', 'Email для сповіщень', '', 'email') }}</template>
+        <button type="button" class="board-btn" data-add-recipient><i class="fas fa-plus" aria-hidden="true"></i><span>Додати Email</span></button>
+      </fieldset>
+      <fieldset class="settings-group">
+        <legend>Налаштування SMTP (Пошта)</legend>
+        <div class="settings-grid">
+          <label><span>SMTP Сервер</span><input name="smtp_server" value="{{ biz.smtp_server or '' }}"></label>
+          <label><span>Порт</span><input name="smtp_port" type="number" min="1" max="65535" value="{{ biz.smtp_port or 587 }}"></label>
+          <label><span>Користувач</span><input name="smtp_user" value="{{ biz.smtp_username or '' }}"></label>
+          <label><span>Пароль</span><input name="smtp_pass" type="password" value="{{ biz.smtp_password or '' }}" autocomplete="off"></label>
+          <label class="settings-wide"><span>Відправник (Sender Email)</span><input name="smtp_sender" value="{{ biz.smtp_sender or '' }}"></label>
+        </div>
+      </fieldset>
+      <fieldset class="settings-group" data-recipients>
+        <legend>Telegram Chat ID для сповіщень</legend>
+        <label class="settings-check"><input type="checkbox" name="tg_enabled" value="true" {% if biz.telegram_notifications_enabled %}checked{% endif %}><span>Увімкнути</span></label>
+        <div data-recipient-list>{% for chat_id in chat_ids %}{{ recipient('tg_chat_id', 'Telegram Chat ID', chat_id) }}{% endfor %}</div>
+        <template>{{ recipient('tg_chat_id', 'Telegram Chat ID') }}</template>
+        <button type="button" class="board-btn" data-add-recipient><i class="fas fa-plus" aria-hidden="true"></i><span>Додати Chat ID</span></button>
+      </fieldset>
+      <button class="board-btn board-primary" type="submit">Зберегти зміни</button>
+      <p class="settings-feedback" data-settings-feedback role="status" hidden></p>
+    </form>
+  {% endcall %}
+  {% elif selected_tab == 'branches' %}
+  <div class="settings-directory">
+    {% call panel('Філії / Групи' if biz.type == 'school' else 'Філії', 'fa-building') %}
+    <ul class="settings-items">
+      {% for branch in branches %}
+      <li class="settings-item"><div><strong data-i18n-ignore>{{ branch.name }}</strong><small data-i18n-ignore>{{ [branch.city, branch.address]|select|join(', ') }}</small>
+        {% if branch.id in branch_accounts %}<small data-i18n-ignore>{{ branch_accounts[branch.id] }}</small>{% endif %}</div>
+        <div class="settings-actions">
+          {% if branch.id in branch_owners %}<a class="board-btn" href="/admin/switch-to-branch/{{ branch.id }}">Увійти</a>{% endif %}
+          <form method="post" action="/admin/delete-branch" data-confirm="Видалити філію та всі її дані?"><input type="hidden" name="id" value="{{ branch.id }}"><button class="board-btn settings-icon settings-danger" aria-label="Видалити" title="Видалити"><i class="fas fa-trash" aria-hidden="true"></i></button></form>
+        </div>
+      </li>
+      {% else %}<li class="settings-empty">У вас ще немає філій</li>{% endfor %}
+    </ul>
+    {% endcall %}
+    {% call panel('Створити групу' if biz.type == 'school' else 'Додати філію', 'fa-plus') %}
+    <form class="settings-form" action="/admin/add-branch" method="post">
+      <label><span>Назва</span><input name="name" required></label>
+      <label><span>Місто</span><input name="city" required></label>
+      <label><span>Адреса</span><input name="address" required></label>
+      <label><span>Логін</span><input name="login" required></label>
+      <label><span>Пароль</span><input name="password" type="password" autocomplete="new-password" required></label>
+      <button class="board-btn board-primary" type="submit">{{ 'Створити групу' if biz.type == 'school' else 'Створити філію' }}</button>
+    </form>
+    {% endcall %}
+  </div>
+  {% elif selected_tab == 'api' %}
+  {% call panel('API та інтеграції', 'fa-code') %}
+  <a class="board-tail-link settings-docs" href="/api-docs" target="_blank" rel="noopener noreferrer"><span>Документація API</span><i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+  <ul class="settings-items">
+    {% for key in api_keys %}
+    <li class="settings-item settings-key">
+      <div>
+        <strong data-i18n-ignore>{{ key.name }}</strong>
+        <span class="settings-key-status{% if key.is_active %} is-active{% endif %}">{{ 'Активний' if key.is_active else 'Вимкнений' }}</span>
+        <div class="settings-key-value"><input type="password" value="{{ key.api_key or '' }}" id="apiKeyInput_{{ key.id }}" readonly aria-label="API ключ">
+          <button type="button" class="board-btn settings-icon" data-show-key aria-label="Показати ключ" title="Показати ключ"><i class="fas fa-eye" aria-hidden="true"></i></button>
+          <button type="button" class="board-btn settings-icon" data-copy-key aria-label="Скопіювати ключ" title="Скопіювати ключ"><i class="fas fa-copy" aria-hidden="true"></i></button>
+        </div>
+        <small><span>Останнє використання</span> <span>{{ key.last_used_at.strftime('%d.%m.%Y %H:%M') if key.last_used_at else 'Ніколи' }}</span></small>
+      </div>
+      <div class="settings-actions">
+        <button type="button" class="board-btn" data-key-history='{{ [key.id, key.name]|tojson }}'>Історія запитів</button>
+        <form action="/admin/toggle-api-key" method="post"><input type="hidden" name="id" value="{{ key.id }}"><button class="board-btn">{{ 'Вимкнути ключ' if key.is_active else 'Увімкнути ключ' }}</button></form>
+        <form action="/admin/delete-api-key" method="post" data-confirm="Видалити ключ?"><input type="hidden" name="id" value="{{ key.id }}"><button class="board-btn settings-icon settings-danger" aria-label="Видалити ключ" title="Видалити ключ"><i class="fas fa-trash" aria-hidden="true"></i></button></form>
+      </div>
+    </li>
+    {% else %}<li class="settings-empty">API ключі ще не створено.</li>{% endfor %}
+  </ul>
+  <form class="settings-form settings-key-form" action="/admin/create-api-key" method="post">
+    <label><span>Назва ключа</span><input name="name" required></label><button class="board-btn board-primary">Створити API ключ</button>
+  </form>
+  {% endcall %}
+  <div class="modal fade" id="apiKeyLogsModal" tabindex="-1" aria-labelledby="api-key-logs-title"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title" id="api-key-logs-title"><span>Історія запитів</span> <span id="logKeyName" data-i18n-ignore></span></h5><button type="button" class="btn-close" aria-label="Закрити" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body"><div class="table-responsive"><table class="glass-table">
+      <thead><tr><th>Час</th><th>Метод</th><th>Ендпоінт</th><th>IP</th><th>Статус</th></tr></thead><tbody id="apiKeyLogsTableBody"></tbody>
+    </table></div></div>
+  </div></div></div>
+  {% endif %}
+  {% endif %}
+</div>

@@ -1,6 +1,6 @@
 .workday-nav {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--section-count, 4), minmax(0, 1fr));
   gap: 5px;
   max-width: 700px;
   margin-bottom: 20px;
@@ -53,6 +53,7 @@
 .dayboard .agenda-lane .agenda-visit { justify-content: stretch; justify-items: stretch; }
 .dayboard .agenda-filter { grid-template-columns: minmax(0, 180px) minmax(0, 240px) auto; justify-content: start; }
 .workday-demo-upgrade { margin-top: 20px; }
+.workday-description { max-width: 62ch; margin: 8px 0 0; color: var(--board-muted, var(--ui-muted)); font-size: .9rem; }
 .workday-heading { margin: 0 0 18px; }
 .workday-heading h1 { margin: 0; font-size: clamp(1.9rem, 3vw, 3rem); line-height: 1.07; letter-spacing: -.055em; }
 .workday-directory { display: grid; align-items: start; gap: 16px; }
@@ -149,4 +150,9 @@
   .dayboard .agenda-viewport { max-height: none; }
   .workday-record { grid-template-columns: 39px minmax(0, 1fr); gap: 4px 8px; }
   .workday-record-meta { grid-column: 2; justify-items: start; }
+}
+@media (max-width: 435px) {
+  .workday-admin-nav:has(> a:nth-child(4)) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, .8fr) minmax(0, 1.4fr) minmax(0, .8fr);
+  }
 }

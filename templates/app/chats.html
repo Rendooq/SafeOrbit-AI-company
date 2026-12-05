@@ -1,0 +1,28 @@
+{% from "app/workday-heading.html" import workday_heading %}
+<link rel="stylesheet" href="/static/v2/chat-workspace.css?v=1">
+<script src="/static/saas/chat-workspace.js?v=1" defer></script>
+<div class="dayboard chat-page">
+  {{ workday_heading('Чати', business_name) }}
+  <div class="board-panel chat-workspace">
+    <aside class="chat-sidebar" aria-labelledby="chat-list-title">
+      <header class="board-panel-head"><h2 id="chat-list-title">Діалоги</h2><i class="far fa-comments" aria-hidden="true"></i></header>
+      <label class="chat-search" hidden><span>Пошук діалогів</span><input type="search" autocomplete="off"></label>
+      <p class="chat-note" id="chat-list-status" role="status">Завантаження...</p>
+      <ul class="chat-list" id="chat-list"></ul>
+    </aside>
+    <section class="chat-thread" aria-labelledby="chat-title">
+      <header class="board-panel-head" id="chat-header">
+        <button type="button" class="board-btn chat-back" aria-label="До діалогів"><i class="fas fa-arrow-left" aria-hidden="true"></i></button>
+        <div class="chat-thread-title"><h2 id="chat-title" tabindex="-1">Оберіть діалог</h2><small id="chat-source" hidden></small></div>
+      </header>
+      <div class="chat-messages" id="chat-messages" role="log" aria-labelledby="chat-title" tabindex="0">
+        <p class="chat-note">Тут буде історія листування</p>
+      </div>
+      <form class="chat-composer" action="/admin/api/chat-send" method="post" id="chat-form" hidden>
+        <p class="chat-send-error" role="alert" hidden>Не вдалося надіслати повідомлення.</p>
+        <label><span class="sr-only">Повідомлення</span><textarea name="message" rows="2" maxlength="4096" required placeholder="Повідомлення"></textarea></label>
+        <button class="board-btn board-primary chat-send" aria-label="Надіслати" type="submit"><i class="fas fa-paper-plane" aria-hidden="true"></i></button>
+      </form>
+    </section>
+  </div>
+</div>

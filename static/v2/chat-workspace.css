@@ -1,0 +1,67 @@
+.chat-workspace {
+  display: grid; grid-template-columns: minmax(13rem, 29%) minmax(0, 1fr);
+  min-height: 430px; height: clamp(430px, 67dvh, 52rem);
+}
+.chat-sidebar, .chat-thread { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.chat-sidebar { border-inline-end: 1px solid var(--board-line); }
+.chat-search { display: grid; gap: 4px; padding: 0 12px 12px; font-size: .79rem; }
+.chat-search input, .chat-composer textarea {
+  width: 100%; min-width: 0; min-height: 43px; padding: 8px 10px;
+  border: 1px solid var(--board-line); border-radius: 8px; color: var(--board-ink);
+  background: var(--board-well); font: inherit; font-size: 1rem;
+}
+.chat-search input::placeholder, .chat-composer textarea::placeholder { color: var(--board-muted); }
+.chat-list { margin: 0; padding: 0; list-style: none; overflow: auto; min-height: 0; scrollbar-width: thin; }
+.chat-list li { border-top: 1px solid var(--board-line); }
+.chat-list button {
+  display: grid !important; grid-template-columns: 35px minmax(0, 1fr) auto; gap: 6px 8px; align-items: center;
+  width: 100%; min-height: 62px; padding: 9px 12px !important; border: 0; border-radius: 0 !important;
+  background: var(--board-paper); color: var(--board-ink); text-align: start; font: inherit;
+}
+.chat-list button:is(:hover,[aria-pressed=true]) { background: var(--board-lilac); color: var(--board-ink); }
+.chat-list button[aria-pressed=true] { box-shadow: inset 3px 0 var(--board-purple); }
+.chat-list button:focus-visible { outline-offset: -2px; }
+.chat-item-icon {
+  grid-row: span 2; display: grid; place-items: center; width: 35px; aspect-ratio: 1; border-radius: 50%;
+  background: var(--board-lilac); color: var(--board-purple); font-size: .95rem;
+}
+.chat-list time, .chat-thread-title small { color: var(--board-muted); font-size: .74rem; }
+.chat-item-preview { grid-column: 2 / -1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--board-muted); font-size: .8rem; }
+.chat-thread .board-panel-head { justify-content: start; min-height: 61px; border-bottom: 1px solid var(--board-line); }
+.chat-thread-title { min-width: 0; }
+.chat-thread-title small { display: block; margin-top: 2px; }
+.chat-thread .chat-back { display: none !important; }
+.chat-messages {
+  display: flex; flex: 1; flex-direction: column; gap: 10px; min-height: 0;
+  padding: 14px; overflow: auto; background: var(--board-well); scrollbar-width: thin;
+}
+.chat-note { margin: 12px; color: var(--board-muted); font-size: .86rem; }
+.chat-messages .chat-note { margin: auto; text-align: center; }
+.chat-message { max-width: min(91%, 43rem); align-self: start; }
+.chat-message.is-outgoing { align-self: end; }
+.chat-message-meta { display: block; margin-bottom: 3px; padding-inline: 5px; color: var(--board-muted); font-size: .73rem; }
+.chat-message .chat-bubble {
+  max-width: none; padding: 9px 12px; border: 1px solid var(--board-line); border-radius: 10px;
+  background: var(--board-paper); color: var(--board-ink); font-size: .91rem; line-height: 1.45;
+  white-space: pre-wrap; overflow-wrap: anywhere; backdrop-filter: none;
+}
+.chat-message .chat-bubble.assistant { border-color: var(--board-line); background: var(--board-lilac); color: var(--board-ink); }
+.chat-composer {
+  display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: end; gap: 7px;
+  padding: 10px 12px; border-top: 1px solid var(--board-line); background: var(--board-paper);
+}
+.chat-composer label { margin: 0; }
+.chat-composer textarea { display: block; resize: vertical; max-height: 9rem; }
+.chat-send { width: 44px !important; min-height: 44px; }
+.chat-send:disabled { opacity: .7; cursor: wait; }
+.chat-send-error { grid-column: 1 / -1; margin: 0; color: var(--ui-danger); }
+@media (max-width: 700px) {
+  .chat-workspace { grid-template-columns: minmax(0, 1fr); height: auto; min-height: 0; }
+  .chat-sidebar { border-inline-end: 0; }
+  .chat-thread { display: none; }
+  .chat-workspace[data-chat-open] .chat-sidebar { display: none; }
+  .chat-workspace[data-chat-open] .chat-thread { display: flex; min-height: min(420px, 60dvh); }
+  .chat-thread .chat-back { display: inline-flex !important; min-width: 44px; width: 44px !important; min-height: 44px; }
+  .chat-messages { min-height: 10rem; max-height: 54dvh; }
+  .chat-list { max-height: 58dvh; }
+}
